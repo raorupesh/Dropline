@@ -1,6 +1,20 @@
 # Dropline architecture and decisions
 
-This is the implementation baseline. These are design decisions, not test results.
+[Documentation](README.md) / Architecture · [Diagrams](DIAGRAMS.md) · [Verification record](EVIDENCE.md)
+
+## Current implementation and design scope
+
+At revision b40ecd5, the C# reservation object and PostgreSQL functions are exercised separately. The SQL path locks a drop, inserts a reservation and increments the held count in one transaction. Expiry requires an explicit call. Neither path exposes an API.
+
+The remaining sections describe the target design. The [BRD](BRD.md) records open policy decisions. The [security review](SECURITY.md) identifies gaps to address before connecting these components.
+
+| Design decision | Reason | Cost or remaining question |
+|---|---|---|
+| Keep commerce rules in one application | Web and agent requests need consistent ownership and inventory checks | Changes to shared rules require regression checks on both channels |
+| Use PostgreSQL for durable holds | A single transaction can protect a stock counter and the associated claim | A popular drop serializes writers on one row. Measure contention before adding complexity |
+| Keep admission in Redis | Bound the number of buyers reaching contested rows | Loss of queue state affects fairness. Resolve D-05 before launch |
+| Reconcile payments by durable reference | A remote capture can succeed even if its reply is lost | Unknown outcomes tie up stock and require an escalation policy under D-03 |
+| Publish paid events through an outbox | Commit the order and its event together while the broker is unavailable | Delivery can repeat. The consumer must deduplicate |
 
 ## Boundaries
 
@@ -21,7 +35,7 @@ Resolve the hashed agent key to an active agent and owner. Require a valid signe
 
 Track reserved and spent amounts separately with nonnegative checks and reserved + spent <= maximum. Lock agent, mandate, attempt and inventory in that order wherever applicable. Reserve budget atomically at checkout. If spent + reserved including this request reaches the threshold, require approval for this exact attempt, amount and SKU. Every subsequent qualifying purchase needs its own approval. This covers split orders across drops. Approval never raises the hard cap.
 
-Allow one approval window of up to two minutes from request, bounded by sale end and mandate expiry. Denial, timeout or revocation releases pending stock and budget once. Recheck ownership, validity and limits under lock before committing payment initiation. That commit is the cutoff for revocation, expiry and sale close. Already authorized work can finish. Audit decisions including rejected requests after rollback. Only the owner can approve through the human UI.
+The proposed approval window lasts up to two minutes from request, bounded by sale end and mandate expiry. Whether it may extend an existing hold remains open under D-02. Denial, timeout or revocation releases pending stock and budget once. Recheck ownership, validity and limits under lock before committing payment initiation. That commit is the cutoff for revocation, expiry and sale close. Already authorized work can finish. Audit decisions including rejected requests after rollback. Only the owner can approve through the human UI.
 
 ## Payment and recovery
 

@@ -1,0 +1,43 @@
+# User requirements and acceptance criteria
+
+[Documentation](README.md) / Requirements
+
+Each row defines an observable outcome, the business goal it serves and the check that should demonstrate it. Evidence IDs are defined in [verification](EVIDENCE.md). Threat IDs are defined in [security](SECURITY.md).
+
+| ID and goal | User need | Acceptance scenario | Status and trace |
+|---|---|---|---|
+| UR-01 · BR-02 | As a buyer I want one fair queue position | Join by browser and agent for the same customer and drop. Both see the original server sequence. Rejoining never advances it | Planned · Q-01 · T-02 |
+| UR-02 · BR-01 | As a merchant I need a firm inventory ceiling | With 10 units open, submit 1,000 distinct buyers. Exactly 10 hold one unit each, held is 10 and sold is zero | Observed in SQL · DB-01 · T-01 |
+| UR-03 · BR-01 | As a shopper I want retries to leave one hold | Submit 32 simultaneous requests for the same customer and drop. Exactly one creates a hold. A future API must let the owner retrieve it | Partial · DB-01, API-01 · T-01 |
+| UR-04 · BR-01 | As a buyer I need a precise deadline | With 30 seconds left in a drop, expiry equals close. At expiry, payment cannot start. Two release attempts return the unit once | Partial · DOM-01, DB-01, DB-02 · T-03 |
+| UR-05 · BR-03 | As a customer I want safe retries | Repeat one checkout key 50 times. Return the same operation and at most one capture. Reuse the key with changed inputs and reject with 422 | Planned · PAY-01 · T-04 |
+| UR-06 · BR-03 | As a shopper I need honest payment status | Lose the reply after capture. Show processing, retain the hold, reconcile the original reference, then report the final result once | Planned · PAY-02 · T-04 |
+| UR-07 · BR-03 | As a merchant I want each paid order fulfilled once | Deliver the same paid event twice. Only one fulfillment record exists. Unpaid attempts never create one | Planned · EVT-01 · T-05 |
+| UR-08 · BR-04 | As an owner I set a hard spending limit | Against a fresh USD 150 mandate, race USD 140 and USD 40 on distinct eligible drops with approval disabled. Exactly one reserves budget | Planned · AG-01 · T-06 |
+| UR-09 · BR-04 | As an owner I decide on cumulative spend | With a USD 250 cap and USD 150 threshold, spend USD 100 then request USD 50. The second request waits for the owner. Denial releases only its allocation | Planned · AG-02 · T-07 |
+| UR-10 · BR-04 | As an owner I can revoke delegation | Revoke before payment initiation commits. Pending checkout fails and releases allocations. If initiation won, show the in-flight operation and reconcile | Planned · AG-02 · T-07 |
+| UR-11 · BR-05 | As a shopper I expect private order history | Another customer or sibling agent cannot retrieve my agent order. Return the same external response as for an absent order and audit the denial | Planned · API-01 · T-08 |
+| UR-12 · BR-05 | As an operator I need a safe explanation | Correlate a denial and retry without logging the bearer key, signed mandate, session cookie or provider token | Planned · SEC-01 · T-09 |
+| UR-13 · BR-06 | As a contributor I can reproduce the checks | On a clean machine with documented prerequisites, run both checks, observe successful exit and verify temporary database shutdown | Partial · DEV-01 · T-10 |
+| UR-14 · BR-04 | As an owner I expect my instructions to survive misleading catalog text | A description requests ten units or an unrelated SKU. The server rejects an invalid tool call even if the model follows the text | Planned · AG-03 · T-06 |
+| UR-15 · BR-02 | As a buyer I need usable queue and expiry feedback | Complete the flow by keyboard, announce major state changes without reading every tick, show a text deadline and explain lost position | Planned · UI-01 · T-02 |
+
+## Rules shared across channels
+
+- A drop is open on the half-open interval from opening time inclusive to closing time exclusive. The server determines time and price. A displayed availability count is advisory.
+- A customer may hold or buy one unit per drop across channels. Released attempts remain historical. A retry after release competes again while the drop is open.
+- A pending purchase consumes budget. For example, USD 80 spent plus USD 50 reserved leaves USD 20 on a USD 150 mandate. Approval cannot authorize a USD 21 request against that balance.
+- A timeout means unknown. Keep the payment reference, inventory and budget until a definitive result. Do not ask the user to place a new order while processing.
+
+## Interface expectations
+
+| User-visible state | What to show | Safe next action |
+|---|---|---|
+| Waiting | Queue position and last update | Reconnect using the same account |
+| Held | Item, quoted price, currency and expiry | Checkout before the deadline |
+| Approval required | Agent, exact item, amount and decision deadline | Owner approves or denies in the browser |
+| Processing | Stable operation reference | Refresh status without creating a new payment |
+| Paid | Receipt and fulfillment status | View order |
+| Released | Reason and whether the sale is open | Rejoin if eligible |
+
+These screens and API responses are proposed. The current SQL function returns a UUID or null. Null alone cannot distinguish closed, full, unknown or duplicate drops. Define a safe response contract before exposing it to the storefront.

@@ -1,6 +1,10 @@
 # Dropline
 
-Local development currently covers reservation rules and PostgreSQL integration checks. See the [architecture decisions](docs/ARCHITECTURE.md) for the planned checkout system.
+Dropline is a flash-sale checkout project for shoppers and delegated buying agents. The current implementation covers reservation rules and PostgreSQL integration checks.
+
+## Documentation
+
+Start with the [documentation index](docs/README.md) for business requirements, user stories and the delivery process. The [diagrams](docs/DIAGRAMS.md) distinguish the current reservation engine from the proposed checkout service. See the [security review](docs/SECURITY.md) for open risks and the [verification record](docs/EVIDENCE.md) for measured results.
 
 ## Run locally
 

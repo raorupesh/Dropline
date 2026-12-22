@@ -1,0 +1,176 @@
+# System architecture and workflows
+
+[Documentation](README.md) / Diagrams · [Design decisions](ARCHITECTURE.md) · [Security review](SECURITY.md)
+
+Figures 1–3 describe the reservation baseline at b40ecd5. Figures 4–6 describe the proposed service. The diagrams use Mermaid and can be read as text in the repository.
+
+## 1. Current execution paths
+
+```mermaid
+flowchart TB
+  subgraph Domain["C# process"]
+    Checks[Domain checks] --> Rules[Reservation state and clock rules]
+  end
+  subgraph Harness["Node.js test process"]
+    Race[Race runner] --> Pool[pg pool - 32 connections]
+    Race --> Setup[Start temporary database and apply migration]
+  end
+  subgraph DB["Local PostgreSQL 18"]
+    Functions[reserve_one and expire_one] --> Rows[(drops and reservations)]
+  end
+  Pool --> Functions
+  Setup --> DB
+```
+
+The C# checks exercise an object in memory. The Node runner calls PostgreSQL directly. Neither path starts an HTTP server or invokes a payment provider. A future integration test must show that the two paths agree at time boundaries.
+
+## 2. Current data model
+
+```mermaid
+erDiagram
+  DROPS ||--o{ RESERVATIONS : records
+  DROPS {
+    uuid id PK
+    text sku
+    timestamptz opens_at
+    timestamptz closes_at
+    bigint price_cents
+    text currency
+    integer total
+    integer held
+    integer sold
+  }
+  RESERVATIONS {
+    uuid id PK
+    uuid drop_id FK
+    uuid customer_id
+    integer quantity
+    bigint price_cents
+    text currency
+    timestamptz expires_at
+    text state
+  }
+```
+
+Every reservation belongs to one drop. A customer UUID currently has no customer-table foreign key. The partial unique index permits one non-released reservation per customer and drop. Price and currency are copied at reservation time. The inventory constraint limits held plus sold to total. Agreement between counters and rows also depends on the write path.
+
+## 3. Current hold creation and release
+
+```mermaid
+sequenceDiagram
+  participant R as Test runner
+  participant F as SQL functions
+  participant D as Drop row
+  participant H as Reservation rows
+  R->>F: reserve_one(drop, customer)
+  F->>D: Lock row and check time and capacity
+  alt Missing, closed or full
+    F-->>R: Null
+  else Eligible
+    F->>H: Insert one unit with price and expiry
+    alt Existing active claim
+      F-->>R: Null without increment
+    else Inserted
+      F->>D: Increment held in same transaction
+      F-->>R: Reservation UUID
+    end
+  end
+  opt Later expiry call
+    R->>F: expire_one(id)
+    F->>H: Release only if held and due
+    alt Row changed
+      F->>D: Decrement held in same transaction
+      F-->>R: True
+    else Early, missing or already transitioned
+      F-->>R: False
+    end
+  end
+```
+
+The fixture explicitly calls expiry. There is no scheduled worker. A null result is intentionally shown without a user-facing reason because the function does not distinguish those outcomes.
+
+## 4. Target service boundaries
+
+```mermaid
+flowchart TB
+  subgraph Outside["Untrusted inputs"]
+    Browser[React storefront]
+    Agent[Shopping agent and model]
+  end
+  subgraph Service["Dropline service boundary"]
+    REST[REST and browser session]
+    MCP[MCP and agent identity]
+    App[Shared application rules]
+    Jobs[Expiry and recovery workers]
+    Relay[Outbox relay]
+  end
+  Browser --> REST
+  Agent --> MCP
+  REST --> App
+  MCP --> App
+  App --> Queue[(Redis admission)]
+  App --> Store[(PostgreSQL)]
+  App --> Mock[Payment mock]
+  Jobs --> Store
+  Jobs --> Mock
+  Store --> Relay
+  Relay --> Kafka[Kafka paid events]
+  Kafka --> Worker[Fulfillment worker]
+  Worker --> Store
+  App -.-> Trace[Redacted telemetry]
+  Jobs -.-> Trace
+```
+
+The shared application verifies identity, ownership, admission and spending limits. Redis manages queue order. PostgreSQL holds the durable allocation, order, ledger and outbox. The mock provider owns the outcome of its calls. Dashed arrows show diagnostic data. No cloud environment is required by this design.
+
+## 5. Target shopper checkout and recovery
+
+```mermaid
+flowchart TD
+  Join[Join shared queue] --> Admit{Valid admission?}
+  Admit -->|No| Wait[Wait or reconnect]
+  Wait --> Admit
+  Admit -->|Yes| Hold{Hold granted?}
+  Hold -->|No| Stop[Report unavailable or existing claim]
+  Hold -->|Yes| Start{Eligible at payment start?}
+  Start -->|Expired| Release[Release allocations once]
+  Start -->|Yes| Intent[Commit intent and idempotency record]
+  Intent --> Provider[Authorize then capture with stable references]
+  Provider --> Result{Provider outcome}
+  Result -->|Unknown| Pending[Show processing and keep allocations]
+  Pending --> Lookup[Recover by provider reference]
+  Lookup --> Result
+  Result -->|Declined or confirmed void| Release
+  Result -->|Capture failed after authorization| Void[Request void and verify outcome]
+  Void --> Lookup
+  Result -->|Captured| Paid[Commit paid order, counters and outbox]
+  Paid --> Send[Relay paid event]
+  Send --> Fulfill[Deduplicate and record fulfillment]
+```
+
+A retry returns the stored operation or result. An ambiguous provider outcome remains pending until reconciled or escalated. Recovery reuses the original reference. An outage after capture must never trigger a second purchase. The escalation deadline is open under D-03.
+
+## 6. Target agent authorization and human approval
+
+```mermaid
+flowchart TD
+  Auth[Resolve active agent and owner] --> Scope{Valid mandate and item?}
+  Scope -->|No| Deny[Reject and audit]
+  Scope -->|Yes| Queue[Use owner queue and reserve one item]
+  Queue --> Held{Eligible hold?}
+  Held -->|No| Deny
+  Held -->|Yes| Budget{Within hard cap?}
+  Budget -->|No| Deny
+  Budget -->|Yes| Reserve[Reserve budget atomically]
+  Reserve --> Threshold{Cumulative threshold reached?}
+  Threshold -->|Yes| Decision{Owner decision}
+  Decision -->|Denied or expired| Undo[Release stock and budget once]
+  Decision -->|Approved for exact purchase| Check
+  Threshold -->|No| Check[Recheck authority and deadlines under lock]
+  Check --> Valid{Still eligible?}
+  Valid -->|No| Undo
+  Valid -->|Yes| Commit[Commit payment initiation]
+  Commit --> Pay[Continue provider flow in figure 5]
+```
+
+An approval can never raise the hard cap. A hard-cap rejection creates no budget allocation. An existing unconsumed hold remains subject to expiry. Revocation before initiation prevents payment. Once initiation commits, reconciliation must finish. The absolute approval deadline remains open under D-02 in the [BRD](BRD.md).

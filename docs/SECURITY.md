@@ -1,0 +1,72 @@
+# Security review and threat model
+
+[Documentation](README.md) / Security
+
+**Review basis** — Static review of b40ecd5 and the proposed architecture. The only implemented paths reviewed are the local C# rules, SQL migration and test harnesses. No penetration test, live service assessment, compliance certification or independent security approval has occurred.
+
+**Decision** — Keep the baseline local with synthetic data. Before a shared service is exposed, resolve identity binding, database permissions, transaction ordering and recovery evidence. Review the agent channel separately before enabling it.
+
+## Assets and trust boundaries
+
+| Boundary | What could be lost | Required enforcement |
+|---|---|---|
+| Browser to REST | Account, order history, queue position | Authenticate sessions, protect browser writes against forgery and derive the customer on every request |
+| Agent to MCP | Owner authority, remaining budget, credentials | Resolve an active agent, verify signed scope, constrain tools and check current database state |
+| Catalog and model to commerce | Integrity of item, price and buyer intent | Treat descriptions and tool arguments as untrusted. Read price and scope from authoritative records |
+| Application to PostgreSQL | Stock, order state, ledger and decision history | Limit roles, enforce constraints, serialize competing transitions and audit decisions |
+| Checkout to mock provider | Payment outcome | Use stable operation references and reconcile unknown results |
+| Outbox to Kafka and fulfillment | Paid-order evidence and delivery uniqueness | Limit publishers and consumers, validate event identity and deduplicate effects |
+| Services to diagnostics | Tokens, buyer data and decision details | Allowlist fields, redact before export and limit read access |
+
+The [diagrams](DIAGRAMS.md) show where each decision belongs. The current local runner is a trusted fixture. It does not establish user identity.
+
+## Source review findings
+
+Priority describes how urgently a finding must be addressed before the relevant feature is exposed. It is not a score for an internet-facing vulnerability.
+
+| Finding | Observation and consequence | Required closure |
+|---|---|---|
+| F-01 · Before API | The [SQL functions](../src/Dropline.Infrastructure/Sql/001_reservations.sql) accept customer or reservation IDs directly. A UUID alone conveys no authority. No authenticated adapter exists | Resolve ownership on the server, restrict expiry to an authorized worker and demonstrate API-01 |
+| F-02 · Before shared database | The migration defines functions and tables without application-specific grants. The [fixture](../tests/ReservationRace/run.mjs) uses a privileged local account. Counter constraints cannot enforce agreement with every reservation row after arbitrary writes | Separate schema owner, runtime and worker permissions. Inspect effective privileges. Prove disallowed direct updates fail and authorized operations still work |
+| F-03 · Before concurrent checkout | Reservation locks the drop before attempting a unique insert. Expiry updates the reservation before the drop. Contention on a prior customer claim may create a lock-order conflict. The current test awaits release before competing again | Agree on a consistent locking protocol, bound retries for aborted transactions and add DB-02. This is a review hypothesis, not a reproduced deadlock |
+| F-04 · Before payment | [Domain transitions](../src/Dropline.Domain/Reservation.cs) are in memory. SQL constrains status names but has no payment transition procedure, provider record or recovery worker | Persist expected-state transitions and payment references. Verify PAY-01 and PAY-02 before reporting charges |
+| F-05 · Before persistent data | The review found no implemented audit retention, access review or redaction pipeline | Resolve D-04, restrict access and run SEC-01 using synthetic markers |
+| F-06 · Local tooling | The fixture uses a generated password and temporary directory. Earlier Windows cleanup failures left temporary resources. Startup occurs before the cleanup block | Include startup failure and interruption in DEV-01. Verify that only the test's own resources are removed |
+
+For the permissions review, PostgreSQL documents [default object privileges](https://www.postgresql.org/docs/18/ddl-priv.html). Check function execution separately from table access. Function execution alone does not establish permission to change underlying tables. For F-03, see [PostgreSQL lock ordering](https://www.postgresql.org/docs/18/explicit-locking.html). For F-01, apply the [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) at every entry point.
+
+## Threats and verification
+
+| ID | Failure or misuse | Control and state | Evidence required |
+|---|---|---|---|
+| T-01 | Duplicate or excess holds | Partial. Drop lock, one-unit constraint and partial unique index exist. Only the SQL path was exercised | DB-01, DB-02, API-01 |
+| T-02 | Queue bypass or starvation | Planned. One customer rank, signed time-bound admission, per-customer and agent limits, visible reconnect policy | Q-01, UI-01 |
+| T-03 | Expiry releases a unit during payment | Partial. Domain guard and conditional expiry exist separately. Persist one winning transition | DOM-01, DB-02 |
+| T-04 | Retries or a crash duplicate a payment | Planned. Bind key to caller, operation and payload. Reconcile by provider reference before release | PAY-01, PAY-02 |
+| T-05 | Duplicate or invalid fulfillment | Planned. Validate paid state and atomically store inbox and fulfillment effect | EVT-01 |
+| T-06 | Agent exceeds scope, follows catalog instructions or overspends | Planned. Verify signed authority and current binding, validate SKU and currency, reserve budget atomically | AG-01, AG-03 |
+| T-07 | Split orders, stale approval or revoked authority | Planned. Check cumulative threshold, exact purchase and live authority under lock before payment starts | AG-02 |
+| T-08 | Foreign order read or unauthorized decision | Planned. Scope queries to the authenticated actor. Only the human owner can approve. Avoid disclosing foreign resource existence | API-01, AG-02 |
+| T-09 | Credentials reach a log, model or support transcript | Planned. Keep keys in the client adapter, redact before collection and test denial paths | SEC-01 |
+| T-10 | Unsafe dependencies or leftover test resources | Partial. Dependency lock and cleanup exist. Review package changes and verify clean teardown | DEV-01 |
+
+## Authorization policy for the planned service
+
+| Action | Shopper | Agent | Background worker |
+|---|---|---|---|
+| Join or reserve | Own account, valid admission to reserve | Same queue as owner, active agent and in-scope mandate to reserve | Denied |
+| Checkout | Own eligible hold | Own delegated hold, valid scope, remaining budget and approval when required | Recovery only for a persisted intent |
+| View order | Own orders | Only orders attributed to that agent | Minimum fields for assigned job |
+| Approve, deny or revoke | Human owner only | Denied | May expire pending decisions only |
+| Release or fulfill | No direct database access | No direct database access | Authorized transition only, checked against current state |
+
+Deny other operations by default. Invalid credentials, failed authorization and missing resources must have distinct internal reasons even where external responses are identical. On authorization-store failure, reject new privileged work. Preserve unresolved payment records for reconciliation.
+
+## Data handling and response
+
+- **Secrets** — Keep session cookies, bearer keys, signing material, signed mandates and provider tokens out of Git, URLs, logs, traces, screenshots and model prompts. Use local secret storage for development. Rotate exposed credentials and invalidate affected sessions.
+- **Customer information** — Use synthetic fixtures. Minimize identifiers in event payloads. Restrict access to order history and audit records. Resolve retention, deletion and backup handling before collecting real user data.
+- **Decision records** — Proposed fields are UTC time, correlation ID, pseudonymous actor ID, action, resource reference, outcome and reason code. Restrict modification and log access. Persist denials even when business transactions roll back. Verify that logging failures cannot turn denial into permission.
+- **Suspected incident** — Restrict the affected operation, preserve redacted evidence and identify the affected interval. Reconcile payment and inventory before reopening. Assign a reviewer, record the decision and add a regression case using the [SDLC procedure](SDLC.md).
+
+Revisit this review when adding an endpoint, identity provider, event consumer, model, telemetry destination, database role or external payment integration. Record an owner and review date for each accepted residual risk. None has been accepted here.
