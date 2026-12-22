@@ -1,0 +1,43 @@
+bin/
+obj/
+.dotnet/
+.templateengine/
+.nuget/
+.vs/
+node_modules/
+.local/
+
+# Personal planning and editor preferences
+/02-dropline.md
+.vscode/
+.idea/
+*.user
+*.suo
+*.code-workspace
+
+# Local credentials and configuration
+.env
+.env.*
+!.env.example
+.npmrc
+*.pfx
+*.p12
+*.pem
+*.key
+appsettings.Local.json
+appsettings.*.Local.json
+secrets.json
+
+# Local Terraform state, plans and variable values
+.terraform/
+*.tfstate*
+*.tfplan
+*.tfvars
+*.tfvars.json
+
+# Test output and logs
+TestResults/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
