@@ -20,7 +20,7 @@ public sealed partial class ReservationTests
     }
 
     [Fact]
-    public async Task PaymentSurvivesLostReply()
+    public async Task PaymentSurvivesLostReplyAndRepeatedDelivery()
     {
         using var site = Site();
         using var client = Browser(site);
@@ -50,9 +50,15 @@ public sealed partial class ReservationTests
         await Task.WhenAll(a.Payments(),b.Payments());
         var order = await client.GetFromJsonAsync<JsonElement>(path);
         Assert.Equal("paid",order.GetProperty("status").GetString());
+        Assert.False(order.GetProperty("fulfilled").GetBoolean());
         var id = order.GetProperty("id").GetGuid();
         Assert.Equal(1L,await Scalar("SELECT count(*) FROM demo_payments WHERE order_id=$1",id));
         Assert.Equal(true,await Scalar("SELECT sold=1 AND held=0 FROM drops WHERE id=$1",drop));
+        await Scalar("INSERT INTO local_delivery(event_id) SELECT id FROM paid_outbox WHERE order_id=$1",id);
+        await Task.WhenAll(a.Fulfillment(),b.Fulfillment());
+        Assert.True((await client.GetFromJsonAsync<JsonElement>(path)).GetProperty("fulfilled").GetBoolean());
+        Assert.Equal(1L,await Scalar("SELECT count(*) FROM fulfillments WHERE order_id=$1",id));
+        Assert.Equal(0L,await Scalar("SELECT count(*) FROM local_delivery d JOIN paid_outbox e ON e.id=d.event_id WHERE e.order_id=$1",id));
         Assert.Equal(path,(await Pay(client,claim,key)).Headers.Location!.ToString());
     }
 
@@ -68,8 +74,11 @@ public sealed partial class ReservationTests
         Assert.Equal(HttpStatusCode.Accepted,response.StatusCode);
         var worker = new OrderWorker(fixture.Worker);
         await worker.Payments();
+        await worker.Fulfillment();
         var order = await client.GetFromJsonAsync<JsonElement>(response.Headers.Location);
         Assert.Equal("declined",order.GetProperty("status").GetString());
+        Assert.False(order.GetProperty("fulfilled").GetBoolean());
+        Assert.Equal(0L,await Scalar("SELECT count(*) FROM paid_outbox WHERE order_id=$1",order.GetProperty("id").GetGuid()));
         await AssertInventory(drop,0);
         var retry = Assert.IsType<Guid>(await reserve.ExecuteAsync(drop,buyer));
         await Scalar("UPDATE reservations SET expires_at=now() WHERE id=$1",retry);

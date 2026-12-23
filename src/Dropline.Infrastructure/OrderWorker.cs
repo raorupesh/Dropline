@@ -11,6 +11,13 @@ public sealed class OrderWorker(NpgsqlDataSource source)
         await Drain("SELECT public.settle_next()");
     }
 
+    public async Task Fulfillment()
+    {
+        await using var relay = source.CreateCommand("SELECT public.relay_paid()");
+        await relay.ExecuteNonQueryAsync();
+        await Drain("SELECT public.fulfill_next()");
+    }
+
     private async Task Drain(string sql)
     {
         await using var command = source.CreateCommand(sql);

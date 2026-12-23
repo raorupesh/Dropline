@@ -103,11 +103,11 @@ await withRedis(queue => withDatabase(async ({ port, password }) => {
         { reservationId: second.id, paymentMethod: 'demo_success' }, { 'Idempotency-Key': randomUUID() });
       for (let i = 0; i < 30; i++) {
         const status = await call('/me/orders/' + order.id, 200);
-        if (status.status === 'paid') break;
-        if (i === 29) throw new Error('Order did not reach paid status');
+        if (status.status === 'paid' && status.fulfilled) break;
+        if (i === 29) throw new Error('Order did not reach fulfillment');
         await new Promise(resolve => setTimeout(resolve, 500));
       }
-      console.log('HTTPS smoke passed: identity, queue, cancellation, checkout and payment settlement');
+      console.log('HTTPS smoke passed: identity, queue, cancellation, checkout and fulfillment');
     } else {
       const code = await Promise.race([closed,workerClosed]);
       if (!stopping && code !== 0) throw new Error('API exited unexpectedly');

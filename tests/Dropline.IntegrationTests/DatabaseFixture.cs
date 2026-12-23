@@ -38,6 +38,14 @@ public sealed class DatabaseFixture : IAsyncLifetime
         }
 
         var roles = await DisposableDatabase.InstallAsync(admin);
+        // The upgrade case needs a separate history without downgrading the shared fixture.
+        await using (var bootstrap = new NpgsqlConnection(admin))
+        {
+            await bootstrap.OpenAsync();
+            await using var create = new NpgsqlCommand(
+                "CREATE DATABASE dropline_upgrade OWNER dropline_migrator", bootstrap);
+            await create.ExecuteNonQueryAsync();
+        }
         ApiConnection = roles.Api;
         WorkerConnection = roles.Worker;
         var owner = roles.Owner;
