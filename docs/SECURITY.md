@@ -2,6 +2,8 @@
 
 [Documentation](README.md) / Security
 
+[Checkout controls](CHECKOUT.md) cover duplicate payment attempts and foreign access. The demo methods are public synthetic switches. Never enable them for real goods.
+
 **Review basis** — Local Sprint 3 implementation and [flash-sale threat review T-11 through T-22](FLASH-SALES.md) and proposed architecture. The [identity tests](../tests/Dropline.IntegrationTests/IdentityTests.cs) and [recovery tests](../tests/Dropline.IntegrationTests/RecoveryTests.cs) use a disposable database. No penetration test, compliance certification or independent security approval has occurred.
 
 **Decision** — Keep the baseline local with synthetic data. Before a shared service is exposed, resolve identity binding, database permissions, transaction ordering and recovery evidence. Review the agent channel separately before enabling it.

@@ -23,6 +23,7 @@ builder.Services.AddHealthChecks().AddCheck<ReservationReadiness>("reservations"
 var app = builder.Build();
 app.MapCustomerSecurity();
 app.MapSales();
+app.MapCheckout();
 app.MapServiceHealth();
 app.Run();
 

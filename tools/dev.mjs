@@ -76,7 +76,7 @@ await withRedis(queue => withDatabase(async ({ port, password }) => {
           cookies.set(item.split('=')[0], item.split(';')[0]);
         }
         if (response.status !== expected) throw new Error(path + ' returned ' + response.status);
-        if (expected === 200 || expected === 201) return response.json();
+        if (expected === 200 || expected === 201 || expected === 202 && path === '/checkout') return response.json();
       }
       const user = { email: randomUUID() + '@example.test', password: 'Local-' + randomUUID() };
       await call('/auth/register', 202, 'POST', { ...user, displayName: 'Demo' });
@@ -91,7 +91,23 @@ await withRedis(queue => withDatabase(async ({ port, password }) => {
       const hold = await call(path + '/reservations', 201, 'POST', { admissionToken },
         { 'Idempotency-Key': randomUUID() });
       await call('/me/reservations/' + hold.id, 204, 'DELETE');
-      console.log('HTTPS smoke passed: identity, catalog, worker admission, reservation and cancellation');
+      await call(path + '/queue/join', 200, 'POST', {});
+      for (let i = 0; i < 20; i++) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        if ((await call(path + '/queue', 200)).state === 'admitted') break;
+      }
+      const next = await call(path + '/admission', 200, 'POST', {});
+      const second = await call(path + '/reservations', 201, 'POST',
+        { admissionToken: next.admissionToken }, { 'Idempotency-Key': randomUUID() });
+      const order = await call('/checkout', 202, 'POST',
+        { reservationId: second.id, paymentMethod: 'demo_success' }, { 'Idempotency-Key': randomUUID() });
+      for (let i = 0; i < 30; i++) {
+        const status = await call('/me/orders/' + order.id, 200);
+        if (status.status === 'paid') break;
+        if (i === 29) throw new Error('Order did not reach paid status');
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      console.log('HTTPS smoke passed: identity, queue, cancellation, checkout and payment settlement');
     } else {
       const code = await Promise.race([closed,workerClosed]);
       if (!stopping && code !== 0) throw new Error('API exited unexpectedly');

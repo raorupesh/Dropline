@@ -2,6 +2,17 @@
 
 [Documentation](README.md) / Engineering evidence
 
+## Sprint 4 - Local checkout and payment recovery
+
+The warning-as-error build passed with zero warnings. Nine domain checks, two unit tests and 26 integration cases passed. The HTTPS smoke test registered a shopper, joined the queue, reserved and cancelled, rejoined and reserved again, then polled the new order until paid.
+
+[Checkout tests](../tests/Dropline.IntegrationTests/CheckoutTests.cs) verified the following outcomes.
+
+- PAY-01. Fifty concurrent submissions returned one order location. Changed inputs returned 422. Foreign ownership returned 404. A different key could not charge the same hold.
+- PAY-02. After the simulated decision committed, processing survived the expiry sweep. Two worker instances resumed settlement with one capture record and one sold unit. A decline released inventory and an expired hold failed checkout.
+
+[Simulation limits](CHECKOUT.md) include a shared database and synthetic payment outcomes. No external capture, broker outage, shipping action or multi-host failover was tested.
+
 ## Sprint 3 - Local verification
 
 Working tree based on 8ef2b4d. All 11 projects built with zero warnings or errors. Nine domain checks, two unit tests and 24 integration tests passed, with no skips. The [six new cases](../tests/Dropline.IntegrationTests/FlashSaleTests.cs) exercise real Redis and PostgreSQL.

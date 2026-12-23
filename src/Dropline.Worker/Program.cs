@@ -26,6 +26,8 @@ async Task Repeat(string name, int seconds, Func<Task> job)
 }
 
 // Start expiry before connecting to Redis. An outage must not strand stock.
+var orders = new OrderWorker(source);
+var payments = Repeat("payments", 1, orders.Payments);
 var sweep = Repeat("expiry", 1, async () => { await store.Sweep(token); });
 var reconcile = Repeat("reconciliation", 30, async () =>
 {
@@ -37,5 +39,5 @@ var admit = Repeat("admission", 1, async () =>
 {
     foreach (var sale in await store.Catalog(worker: true)) await room.Tick(sale);
 });
-try { await Task.WhenAll(sweep, reconcile, admit); }
+try { await Task.WhenAll(sweep, reconcile, admit, payments); }
 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
