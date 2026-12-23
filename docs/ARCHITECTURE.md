@@ -2,13 +2,19 @@
 
 [Documentation](README.md) / Architecture · [Diagrams](DIAGRAMS.md) · [Verification record](EVIDENCE.md)
 
+## Sprint 3 - Flash sales
+
+The [API](../src/Dropline.Api/FlashSales.cs) authenticates customers and checks admission. A [Redis script](../src/Dropline.Infrastructure/Queue/waiting.lua) serializes queue changes per drop. The [fourth migration](../src/Dropline.Infrastructure/Sql/004_flash_sales.sql) moves the API role from direct allocation to a transactional reservation function. PostgreSQL enforces the stock ceiling even if the worker reads an outdated capacity.
+
+A [separate worker](../src/Dropline.Worker/Program.cs) checks admission and expiry every second and reports inventory drift every 30 seconds. Expiry runs independently of Redis. API readiness alone cannot establish queue availability. See [ADRs 013-020](FLASH-SALES.md) and [workflows](FLASH-DIAGRAMS.md).
+
 ## Sprint 2 · Customer access
 
 The [identity contract and ADRs 007–012](IDENTITY.md) define the browser security boundary. ASP.NET Core Identity uses its EF user store for password, lockout and stamp operations. The minimal user schema supports these fields only. External providers, claims tables and role management require a later migration. Cookie validation resolves an active session and customer before a handler can access the [customer context](../src/Dropline.Application/CustomerContext.cs).
 
 The [account handlers](../src/Dropline.Api/AccountActions.cs) currently coordinate Identity and SQL through the same scoped Accounts context. Registration wraps both writes in one transaction. The [third migration](../src/Dropline.Infrastructure/Sql/003_identity.sql) adds the user, customer, session and audit tables plus an owner-filtered reservation function. Old test reservations have synthetic customer UUIDs, so no foreign key has been added from reservations to customers yet.
 
-The [disposable bootstrap](../tools/Dropline.Local/DisposableDatabase.cs) provisions identity and audit schemas owned by the migrator before applying the three migrations. For an existing Sprint 1 database a database administrator must provision those schemas first. Do not run the disposable bootstrap against a populated installation. The launcher starts the migration process and the HTTP process separately, with only the restricted connection supplied to the latter.
+The [disposable bootstrap](../tools/Dropline.Local/DisposableDatabase.cs) provisions identity and audit schemas owned by the migrator before applying all four migrations. For an existing Sprint 1 database a database administrator must provision those schemas first. Do not run the disposable bootstrap against a populated installation. The launcher starts the migration process and the HTTP process separately, with only the restricted connection supplied to the latter.
 
 ## Sprint 1 decisions
 
@@ -21,7 +27,7 @@ The [disposable bootstrap](../tools/Dropline.Local/DisposableDatabase.cs) provis
 
 ## Sprint 1 implementation
 
-The [application layer](../src/Dropline.Application/Reservations.cs) checks identifiers and cancellation before delegating to [parameterized Npgsql operations](../src/Dropline.Infrastructure/Stores.cs). Each operation is one database statement. PostgreSQL determines the time, quantity and price. The separate in-memory domain object models later payment transitions. No scheduler runs expiry yet.
+The [application layer](../src/Dropline.Application/Reservations.cs) checks identifiers and cancellation before delegating to [parameterized Npgsql operations](../src/Dropline.Infrastructure/Stores.cs). Each operation is one database statement. PostgreSQL determines the time, quantity and price. The separate in-memory domain object models later payment transitions. Sprint 3 added scheduled expiry.
 
 Sprint 1 registered the reserve capability without an HTTP write route. Sprint 2 adds reservation reads and expands readiness checks to include account and reservation read permissions. The AppHost accepts a supplied connection string and monitors the API.
 

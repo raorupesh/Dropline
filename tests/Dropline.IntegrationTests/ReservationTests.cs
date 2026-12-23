@@ -11,12 +11,14 @@ namespace Dropline.IntegrationTests;
 
 public sealed partial class ReservationTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixture>
 {
-    private readonly ReserveItem reserve = new(new PostgresReservations(fixture.Api));
+    // Exercise the original allocation primitive as owner. The HTTP role cannot invoke it.
+    private readonly ReserveItem reserve = new(new PostgresReservations(fixture.Owner));
     private readonly ExpireHold expire = new(new PostgresExpiry(fixture.Worker));
 
     private async Task<Guid> NewDrop(int units = 10, int seconds = 3600)
     {
         var id = Guid.NewGuid();
+        await Scalar("INSERT INTO products(sku,name) VALUES ('demo','Demo') ON CONFLICT DO NOTHING");
         await using var cmd = fixture.Owner.CreateCommand("""
             INSERT INTO drops(id,sku,opens_at,closes_at,price_cents,currency,total)
             VALUES ($1,'demo',now()-interval '1 day',now()+make_interval(secs=>$3),5000,'USD',$2)
@@ -47,7 +49,7 @@ public sealed partial class ReservationTests(DatabaseFixture fixture) : IClassFi
     {
         await using var db = new ReservationDb(fixture.Options);
         await db.Database.MigrateAsync();
-        Assert.Equal(3, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(4, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
     }
 
@@ -105,7 +107,7 @@ public sealed partial class ReservationTests(DatabaseFixture fixture) : IClassFi
     public async Task AbortedTransactionLeavesNoClaimOrCounter()
     {
         var drop = await NewDrop();
-        await using var connection = await fixture.Api.OpenConnectionAsync();
+        await using var connection = await fixture.Owner.OpenConnectionAsync();
         await using var tx = await connection.BeginTransactionAsync();
         await using var cmd = new NpgsqlCommand("SELECT public.reserve_one($1,$2)", connection, tx);
         cmd.Parameters.AddWithValue(drop);
@@ -133,6 +135,8 @@ public sealed partial class ReservationTests(DatabaseFixture fixture) : IClassFi
             await Denied(source, "CREATE TABLE public.forbidden(id integer)");
         }
         await Denied(fixture.Api, "SELECT public.expire_one(gen_random_uuid())");
+        await Denied(fixture.Api, "SELECT public.reserve_one(gen_random_uuid(), gen_random_uuid())");
+        await Denied(fixture.Api, "SELECT public.expire_recorded(gen_random_uuid())");
         await Denied(fixture.Worker, "SELECT public.reserve_one(gen_random_uuid(), gen_random_uuid())");
     }
 

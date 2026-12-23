@@ -69,6 +69,7 @@ internal static class CustomerSecurity
             Limit("register", 5, TimeSpan.FromHours(1));
             Limit("login", 10, TimeSpan.FromMinutes(1));
             Limit("recovery", 3, TimeSpan.FromHours(1));
+            Limit("cancel", 200, TimeSpan.FromMinutes(1));
         });
     }
 
@@ -125,8 +126,9 @@ internal static class CustomerSecurity
                 await next();
             }
             catch (Exception e) when (!http.Response.HasStarted &&
-                e is NpgsqlException or DbUpdateException or TimeoutException)
+                e is NpgsqlException or DbUpdateException or TimeoutException or StackExchange.Redis.RedisException)
             {
+                http.Response.Headers.RetryAfter = "3";
                 http.Response.StatusCode = 503;
             }
         });
@@ -154,7 +156,7 @@ internal static class CustomerSecurity
     internal static CustomerContext Current(HttpContext http) =>
         (CustomerContext)http.Items[typeof(CustomerContext)]!;
 
-    private static async ValueTask<object?> VerifyWrite(EndpointFilterInvocationContext invocation,
+    internal static async ValueTask<object?> VerifyWrite(EndpointFilterInvocationContext invocation,
         EndpointFilterDelegate next)
     {
         var h = invocation.HttpContext;

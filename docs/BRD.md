@@ -62,6 +62,6 @@ Real payments, shipping integrations, multi-region operation, full product admin
 | D-02 | Product and engineering | Agent checkout — decide whether approval may extend a normal hold and define the absolute deadline |
 | D-03 | Operations | Failure testing — set maximum unresolved payment age, escalation owner and recovery objective |
 | D-04 | Security and product | Persistent user data — set retention periods for audit, idempotency, payment and telemetry records |
-| D-05 | Product | Queue launch — choose recovery or restart policy after Redis data loss |
+| D-05 | Product | Queue launch — local decision in [ADR-020](decisions/ADR-020-redis-recovery.md). Restart the queue after full loss and preserve database holds |
 
 See [requirements](REQUIREMENTS.md) for executable examples and [evidence](EVIDENCE.md) for measured results.

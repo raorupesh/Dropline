@@ -2,6 +2,8 @@
 
 [Documentation](README.md) / Diagrams · [Design decisions](ARCHITECTURE.md) · [Security review](SECURITY.md)
 
+Start with the [Sprint 3 architecture, capacity, multi-tab, sequence, lifecycle, data and recovery diagrams](FLASH-DIAGRAMS.md).
+
 The first two diagrams show Sprint 2. Figures 1–3 document the Sprint 1 baseline. Figures 4–6 describe the proposed service.
 
 ## Customer identity and data

@@ -2,24 +2,32 @@ import { spawn, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { withDatabase } from '../tests/ReservationRace/database.mjs';
+import { withRedis } from './redis.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const origin = 'https://localhost:7186';
 const smoke = process.argv.includes('--smoke');
 
-await withDatabase(async ({ port, password }) => {
+await withRedis(queue => withDatabase(async ({ port, password }) => {
   const api = randomUUID().replaceAll('-', '');
+  const workerSecret = randomUUID().replaceAll('-', '');
   execFileSync('dotnet', ['tools/Dropline.Local/bin/Debug/net10.0/Dropline.Local.dll'], {
     cwd: root, stdio: 'inherit', windowsHide: true,
     env: { ...process.env, DROPLINE_LOCAL_PORT: String(port),
-      DROPLINE_LOCAL_ADMIN: password, DROPLINE_LOCAL_API: api }
+      DROPLINE_LOCAL_ADMIN: password, DROPLINE_LOCAL_API: api, DROPLINE_LOCAL_WORKER: workerSecret }
   });
 
-  // The API receives only its restricted database connection.
+  const worker = spawn('dotnet', ['src/Dropline.Worker/bin/Debug/net10.0/Dropline.Worker.dll'], {
+    cwd: root, stdio: 'inherit', windowsHide: true,
+    env: { ...process.env, ConnectionStrings__queue: queue,
+      ConnectionStrings__worker:
+        `Host=127.0.0.1;Port=${port};Database=postgres;Username=dropline_worker;Password=${workerSecret}` }
+  });
+  const workerClosed = new Promise(resolve => worker.once('close', resolve));
   const child = spawn('dotnet', ['src/Dropline.Api/bin/Debug/net10.0/Dropline.Api.dll',
     '--urls', origin], {
     cwd: root, stdio: 'inherit', windowsHide: true,
-    env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development',
+    env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', ConnectionStrings__queue: queue,
       ConnectionStrings__reservations:
         `Host=127.0.0.1;Port=${port};Database=postgres;Username=dropline_api;Password=${api}` }
   });
@@ -31,6 +39,7 @@ await withDatabase(async ({ port, password }) => {
   function stop() {
     stopping = true;
     if (child.exitCode === null) child.kill();
+    if (worker.exitCode === null) worker.kill();
   }
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
@@ -53,15 +62,44 @@ await withDatabase(async ({ port, password }) => {
       if (!csrf.ok || !(await csrf.json()).token) throw new Error('Antiforgery failed');
       const me = await fetch(origin + '/api/v1/me');
       if (me.status !== 401) throw new Error('Unexpected anonymous access');
-      console.log('HTTPS smoke passed: ready, antiforgery, protected profile');
+      const drops = await (await fetch(origin + '/api/v1/drops')).json();
+      if (drops.length !== 2 || worker.exitCode !== null) throw new Error('Drop setup failed');
+      const cookies = new Map();
+      async function call(path, expected, method = 'GET', body, headers = {}) {
+        if (method !== 'GET') headers['X-CSRF-TOKEN'] = (await call('/auth/csrf', 200)).token;
+        headers.Cookie = [...cookies.values()].join('; ');
+        if (body) headers['Content-Type'] = 'application/json';
+        const response = await fetch(origin + '/api/v1' + path, {
+          method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(5000)
+        });
+        for (const item of response.headers.getSetCookie()) {
+          cookies.set(item.split('=')[0], item.split(';')[0]);
+        }
+        if (response.status !== expected) throw new Error(path + ' returned ' + response.status);
+        if (expected === 200 || expected === 201) return response.json();
+      }
+      const user = { email: randomUUID() + '@example.test', password: 'Local-' + randomUUID() };
+      await call('/auth/register', 202, 'POST', { ...user, displayName: 'Demo' });
+      await call('/auth/login', 204, 'POST', user);
+      const path = '/drops/' + drops.find(drop => drop.state === 'open').id;
+      let place = await call(path + '/queue/join', 200, 'POST', {});
+      for (let i = 0; i < 20 && place.state !== 'admitted'; i++) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        place = await call(path + '/queue', 200);
+      }
+      const { admissionToken } = await call(path + '/admission', 200, 'POST', {});
+      const hold = await call(path + '/reservations', 201, 'POST', { admissionToken },
+        { 'Idempotency-Key': randomUUID() });
+      await call('/me/reservations/' + hold.id, 204, 'DELETE');
+      console.log('HTTPS smoke passed: identity, catalog, worker admission, reservation and cancellation');
     } else {
-      const code = await closed;
+      const code = await Promise.race([closed,workerClosed]);
       if (!stopping && code !== 0) throw new Error('API exited unexpectedly');
     }
   } finally {
     stop();
-    await closed;
+    await Promise.all([closed, workerClosed]);
     process.off('SIGINT', stop);
     process.off('SIGTERM', stop);
   }
-});
+}));

@@ -2,6 +2,21 @@
 
 [Documentation](README.md) / Engineering evidence
 
+## Sprint 3 - Local verification
+
+Working tree based on 8ef2b4d. All 11 projects built with zero warnings or errors. Nine domain checks, two unit tests and 24 integration tests passed, with no skips. The [six new cases](../tests/Dropline.IntegrationTests/FlashSaleTests.cs) exercise real Redis and PostgreSQL.
+
+| Check | Observed result |
+|---|---|
+| Queue order | 1,000 distinct positions. Duplicate joins retained rank. The first 50 were admitted in order. A third stream lease was denied |
+| API boundary | Anonymous access, missing antiforgery, forged and foreign credentials were rejected. The admission event omitted the token |
+| Retry and release | 50 concurrent identical submissions returned one consistent 201 response. Conflicting key reuse failed. Foreign cancellation failed and owner cancellation was repeatable |
+| Recovery | Lost queue state invalidated prior credentials. With an unreachable Redis endpoint, recorded results and owner cancellation survived. Expiry released once and drift was reported without automatic repair |
+| HTTPS smoke | The [launcher](../tools/dev.mjs) started separate API and worker processes. A synthetic shopper registered, signed in, joined, gained admission, reserved and cancelled |
+| SQL regression | All 20 rounds passed with 1,000 requests for ten units per round against the original SQL fixture |
+
+The SQL workload excludes HTTP and payments. The queue test measures ordering, with no throughput target. Recovery tests simulate state loss, connectivity failure and worker replacement. Live failover, sustained load, multi-host key sharing, stream revocation under load and payment settlement remain unverified.
+
 ## Sprint 2 · 2026-12-23
 
 Local Windows x64 working tree based on 158a1d1. The ten-project .NET 10 build passed with warnings treated as errors. Nine domain checks, two unit tests and 18 integration cases passed with zero failures or skips. The separate PostgreSQL baseline passed all 20 rounds with ten holds per round. No charge or fulfillment was attempted.

@@ -2,7 +2,7 @@
 
 [Documentation](README.md) / Security
 
-**Review basis** — Local Sprint 2 implementation and proposed architecture. The [identity tests](../tests/Dropline.IntegrationTests/IdentityTests.cs) and [recovery tests](../tests/Dropline.IntegrationTests/RecoveryTests.cs) use a disposable database. No penetration test, compliance certification or independent security approval has occurred.
+**Review basis** — Local Sprint 3 implementation and [flash-sale threat review T-11 through T-22](FLASH-SALES.md) and proposed architecture. The [identity tests](../tests/Dropline.IntegrationTests/IdentityTests.cs) and [recovery tests](../tests/Dropline.IntegrationTests/RecoveryTests.cs) use a disposable database. No penetration test, compliance certification or independent security approval has occurred.
 
 **Decision** — Keep the baseline local with synthetic data. Before a shared service is exposed, resolve identity binding, database permissions, transaction ordering and recovery evidence. Review the agent channel separately before enabling it.
 
@@ -26,7 +26,7 @@ Priority describes how urgently a finding must be addressed before the relevant 
 
 | Finding | Observation and consequence | Required closure |
 |---|---|---|
-| F-01 · Read path verified | A validated session supplies the customer UUID. Foreign and missing reservation reads return 404. The API database role is trusted to pass the correct owner | Enforce queue admission and identity when opening a reservation write route. Orders and agent checks remain open under API-01 |
+| F-01 · Read path verified | A validated session supplies the customer UUID. Foreign and missing reservation reads return 404. The API database role is trusted to pass the correct owner | Reservation writes now check authenticated admission. The API remains trusted to verify Redis and supply the right customer. Orders and agent checks remain open under API-01 |
 | F-02 · Verified in disposable database | [Migration 002](../src/Dropline.Infrastructure/Sql/002_restricted_operations.sql) fixes the function search paths and restricts execution. The API and worker cannot invoke each other's functions. Direct counter writes, reservation reads and deletes, and public schema creation were denied | Keep the public schema trusted. Verify the grants on each new environment. Standalone migration 001 remains a privileged historical fixture only |
 | F-03 · Partially addressed | Migration 002 makes expiry lock the drop before changing a reservation. The .NET race overlaps duplicate attempts with expiry for 20 rounds | Preserve lock order for payment initiation. Test expiry against persisted checkout and define transaction-abort recovery when checkout exists |
 | F-04 · Before payment | [Domain transitions](../src/Dropline.Domain/Reservation.cs) are in memory. SQL constrains status names but has no payment transition procedure, provider record or recovery worker | Persist expected-state transitions and payment references. Verify PAY-01 and PAY-02 before reporting charges |

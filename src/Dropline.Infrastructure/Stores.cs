@@ -19,7 +19,7 @@ public sealed class PostgresExpiry(NpgsqlDataSource source) : IExpiryStore
 {
     public async Task<bool> ExpireAsync(Guid reservationId, CancellationToken cancellation)
     {
-        await using var command = source.CreateCommand("SELECT public.expire_one($1)");
+        await using var command = source.CreateCommand("SELECT public.expire_recorded($1)");
         command.Parameters.AddWithValue(reservationId);
         return await command.ExecuteScalarAsync(cancellation) is true;
     }

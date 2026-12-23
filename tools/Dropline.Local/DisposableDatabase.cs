@@ -8,7 +8,7 @@ namespace Dropline.Local;
 internal static class DisposableDatabase
 {
     internal static async Task<(string Owner, string Api, string Worker)> InstallAsync(
-        string admin, Guid? apiPassword = null)
+        string admin, Guid? apiPassword = null, Guid? workerPassword = null)
     {
         await using var connection = new NpgsqlConnection(admin);
         await connection.OpenAsync();
@@ -16,7 +16,12 @@ internal static class DisposableDatabase
         async Task<string> CreateLogin(string role)
         {
             // Inputs are fixed role names and a fresh hex password in an isolated test cluster.
-            var secret = role == "dropline_api" && apiPassword is not null ? apiPassword.Value.ToString("N") : Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            var secret = role switch
+            {
+                "dropline_api" when apiPassword.HasValue => apiPassword.Value.ToString("N"),
+                "dropline_worker" when workerPassword.HasValue => workerPassword.Value.ToString("N"),
+                _ => Convert.ToHexString(RandomNumberGenerator.GetBytes(32))
+            };
             await using var cmd = new NpgsqlCommand(
                 $"CREATE ROLE {role} LOGIN PASSWORD '{secret}'", connection, transaction);
             await cmd.ExecuteNonQueryAsync();

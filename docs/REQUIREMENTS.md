@@ -6,9 +6,9 @@ Each row defines an observable outcome, the business goal it serves and the chec
 
 | ID and goal | User need | Acceptance scenario | Status and trace |
 |---|---|---|---|
-| UR-01 · BR-02 | As a buyer I want one fair queue position | Join by browser and agent for the same customer and drop. Both see the original server sequence. Rejoining never advances it | Planned · Q-01 · T-02 |
+| UR-01 · BR-02 | As a buyer I want one fair queue position | Join by browser and agent for the same customer and drop. Both see the original server sequence. Rejoining never advances it | Browser implemented, agents pending · Q-01 · T-02 |
 | UR-02 · BR-01 | As a merchant I need a firm inventory ceiling | With 10 units open, submit 1,000 distinct buyers. Exactly 10 hold one unit each, held is 10 and sold is zero | Observed in SQL · DB-01 · T-01 |
-| UR-03 · BR-01 | As a shopper I want retries to leave one hold | Submit 32 simultaneous requests for the same customer and drop. Exactly one creates a hold. A future API must let the owner retrieve it | Partial · DB-01, API-01 · T-01 |
+| UR-03 · BR-01 | As a shopper I want retries to leave one hold | Submit 32 simultaneous requests for the same customer and drop. Exactly one creates a hold. The owner can retrieve it | Verified locally · DB-01, API-01 · T-01 |
 | UR-04 · BR-01 | As a buyer I need a precise deadline | With 30 seconds left in a drop, expiry equals close. At expiry, payment cannot start. Two release attempts return the unit once | SQL deadline and release observed, payment guard in memory only · DOM-01, DB-01, DB-02 · T-03 |
 | UR-05 · BR-03 | As a customer I want safe retries | Repeat one checkout key 50 times. Return the same operation and at most one capture. Reuse the key with changed inputs and reject with 422 | Planned · PAY-01 · T-04 |
 | UR-06 · BR-03 | As a shopper I need honest payment status | Lose the reply after capture. Show processing, retain the hold, reconcile the original reference, then report the final result once | Planned · PAY-02 · T-04 |
@@ -20,7 +20,22 @@ Each row defines an observable outcome, the business goal it serves and the chec
 | UR-12 · BR-05 | As an operator I need a safe explanation | Correlate a denial and retry without logging the bearer key, signed mandate, session cookie or provider token | Planned · SEC-01 · T-09 |
 | UR-13 · BR-06 | As a contributor I can reproduce the checks | On a clean machine with documented prerequisites, run both checks, observe successful exit and verify temporary database shutdown | Partial · DEV-01 · T-10 |
 | UR-14 · BR-04 | As an owner I expect my instructions to survive misleading catalog text | A description requests ten units or an unrelated SKU. The server rejects an invalid tool call even if the model follows the text | Planned · AG-03 · T-06 |
-| UR-15 · BR-02 | As a buyer I need usable queue and expiry feedback | Complete the flow by keyboard, announce major state changes without reading every tick, show a text deadline and explain lost position | Planned · UI-01 · T-02 |
+| UR-15 · BR-02 | As a buyer I need usable queue and expiry feedback | Complete the flow by keyboard, announce major state changes without reading every tick, show a text deadline and explain lost position | API events available, accessible UI pending · UI-01 · T-02 |
+
+## Sprint 3 shopper and operator stories
+
+See [workflow and controls](FLASH-SALES.md) and [local evidence](EVIDENCE.md).
+
+| ID | Acceptance criterion | Verification |
+|---|---|---|
+| UR-24 | Browse drops anonymously without exposing customer data | HTTPS smoke and detail request |
+| UR-25 | Keep one position across tabs and admit in server order | Queue ordering and duplicate joins |
+| UR-26 | Follow queue progress without leaking admission credentials | Stream response and lease limits |
+| UR-27 | Reject credentials for another buyer, sale or queue generation | Binding and recovery tests |
+| UR-28 | Recover a lost reservation response without another hold | Concurrent retries and conflict checks |
+| UR-29 | Cancel only my own reservation and return stock once | Foreign and repeated cancellation |
+| UR-30 | Release overdue holds and report inventory discrepancies | Expiry and drift fixture |
+| UR-31 | Preserve confirmed database decisions during a queue outage | Unreachable Redis endpoint |
 
 ## Sprint 2 customer stories
 
