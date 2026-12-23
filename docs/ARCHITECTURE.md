@@ -2,7 +2,27 @@
 
 [Documentation](README.md) / Architecture · [Diagrams](DIAGRAMS.md) · [Verification record](EVIDENCE.md)
 
-## Current implementation and design scope
+## Sprint 1 decisions
+
+- [ADR-001 · One commerce application](decisions/ADR-001-modular-monolith.md)
+- [ADR-002 · Use-case boundaries](decisions/ADR-002-clean-architecture.md)
+- [ADR-003 · Serialize inventory per drop](decisions/ADR-003-postgresql-inventory.md)
+- [ADR-004 · EF Core migration history and SQL operations](decisions/ADR-004-ef-core-and-sql.md)
+- [ADR-005 · Restricted database capabilities](decisions/ADR-005-database-security.md)
+
+## Sprint 1 implementation
+
+The [application layer](../src/Dropline.Application/Reservations.cs) checks identifiers and cancellation before delegating to [parameterized Npgsql operations](../src/Dropline.Infrastructure/Stores.cs). Each operation is one database statement. PostgreSQL determines the time, quantity and price. The separate in-memory domain object models later payment transitions. No scheduler runs expiry yet.
+
+### Database setup
+
+Provision three non-superuser logins in a fresh disposable cluster. The administrator provisions roles and schema grants. Only the migrator may create application objects in the public schema. Remove implicit function execution by PUBLIC before installation.
+
+1. As `dropline_migrator`, apply [EF Core migrations](../src/Dropline.Infrastructure/ReservationDb.cs) using `Database.MigrateAsync()`. EF tracks the original transaction body and the [restricted operations migration](../src/Dropline.Infrastructure/Sql/002_restricted_operations.sql) in its history. Never run the standalone SQL fixture first on this database.
+2. As `dropline_api`, invoke only `reserve_one`. As `dropline_worker`, invoke only `expire_one`. Neither runtime login needs direct table access. The migration login must never be passed to the HTTP host.
+3. Both operations lock the drop before changing a reservation. Expiry looks up the immutable drop ID, locks that drop, then checks state and deadline again. Reconcile counters against active rows before upgrading any populated database. No migration from an untracked schema or destructive downgrade is supported.
+
+## Historical baseline and target design
 
 At revision b40ecd5, the C# reservation object and PostgreSQL functions are exercised separately. The SQL path locks a drop, inserts a reservation and increments the held count in one transaction. Expiry requires an explicit call. Neither path exposes an API.
 
@@ -33,7 +53,7 @@ Use C# and .NET 10, ASP.NET Core Identity with cookie authentication and antifor
 
 Resolve the hashed agent key to an active agent and owner. Require a valid signed mandate for agent reservations and checkout. Validate issuer, audience, signature, binding, currency, SKU, category and quantity against server data. Use established ES256 libraries and Key Vault in Azure. Keep tokens out of model context and telemetry. Treat catalog text as untrusted. The reference agent uses MCP through a credential-aware client and IChatClient so local and hosted evaluations exercise the same API.
 
-Track reserved and spent amounts separately with nonnegative checks and reserved + spent <= maximum. Lock agent, mandate, attempt and inventory in that order wherever applicable. Reserve budget atomically at checkout. If spent + reserved including this request reaches the threshold, require approval for this exact attempt, amount and SKU. Every subsequent qualifying purchase needs its own approval. This covers split orders across drops. Approval never raises the hard cap.
+Track reserved and spent amounts separately with nonnegative checks and reserved + spent <= maximum. Lock agent, mandate, drop inventory and reservation in that order wherever applicable. Reserve budget atomically at checkout. If spent + reserved including this request reaches the threshold, require approval for this exact attempt, amount and SKU. Every subsequent qualifying purchase needs its own approval. This covers split orders across drops. Approval never raises the hard cap.
 
 The proposed approval window lasts up to two minutes from request, bounded by sale end and mandate expiry. Whether it may extend an existing hold remains open under D-02. Denial, timeout or revocation releases pending stock and budget once. Recheck ownership, validity and limits under lock before committing payment initiation. That commit is the cutoff for revocation, expiry and sale close. Already authorized work can finish. Audit decisions including rejected requests after rollback. Only the owner can approve through the human UI.
 
