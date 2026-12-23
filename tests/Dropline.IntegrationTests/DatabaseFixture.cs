@@ -59,6 +59,8 @@ public sealed class DatabaseFixture : IAsyncLifetime
         await using var grants = new NpgsqlCommand("""
             REVOKE CREATE ON SCHEMA public FROM PUBLIC;
             GRANT USAGE, CREATE ON SCHEMA public TO dropline_migrator;
+            CREATE SCHEMA identity AUTHORIZATION dropline_migrator;
+            CREATE SCHEMA audit AUTHORIZATION dropline_migrator;
             GRANT USAGE ON SCHEMA public TO dropline_api, dropline_worker;
             ALTER DEFAULT PRIVILEGES FOR ROLE dropline_migrator REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
             """, connection, transaction);

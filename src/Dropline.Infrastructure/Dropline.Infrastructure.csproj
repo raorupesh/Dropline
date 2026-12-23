@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="../Dropline.Application/Dropline.Application.csproj" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <EmbeddedResource Include="Sql/*.sql" />
   </ItemGroup>
 </Project>
