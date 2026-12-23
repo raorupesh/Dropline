@@ -2,7 +2,7 @@
 
 [Documentation](README.md) / Security
 
-**Review basis** — Local Sprint 1 implementation and proposed architecture. The [integration tests](../tests/Dropline.IntegrationTests/ReservationTests.cs) exercise restricted logins in a temporary database. No penetration test, live service assessment, compliance certification or independent security approval has occurred.
+**Review basis** — Local Sprint 2 implementation and proposed architecture. The [identity tests](../tests/Dropline.IntegrationTests/IdentityTests.cs) and [recovery tests](../tests/Dropline.IntegrationTests/RecoveryTests.cs) use a disposable database. No penetration test, compliance certification or independent security approval has occurred.
 
 **Decision** — Keep the baseline local with synthetic data. Before a shared service is exposed, resolve identity binding, database permissions, transaction ordering and recovery evidence. Review the agent channel separately before enabling it.
 
@@ -26,11 +26,11 @@ Priority describes how urgently a finding must be addressed before the relevant 
 
 | Finding | Observation and consequence | Required closure |
 |---|---|---|
-| F-01 · Before API | The [SQL functions](../src/Dropline.Infrastructure/Sql/001_reservations.sql) accept customer or reservation IDs directly. A UUID alone conveys no authority. No authenticated adapter exists | Resolve ownership on the server, restrict expiry to an authorized worker and demonstrate API-01 |
+| F-01 · Read path verified | A validated session supplies the customer UUID. Foreign and missing reservation reads return 404. The API database role is trusted to pass the correct owner | Enforce queue admission and identity when opening a reservation write route. Orders and agent checks remain open under API-01 |
 | F-02 · Verified in disposable database | [Migration 002](../src/Dropline.Infrastructure/Sql/002_restricted_operations.sql) fixes the function search paths and restricts execution. The API and worker cannot invoke each other's functions. Direct counter writes, reservation reads and deletes, and public schema creation were denied | Keep the public schema trusted. Verify the grants on each new environment. Standalone migration 001 remains a privileged historical fixture only |
 | F-03 · Partially addressed | Migration 002 makes expiry lock the drop before changing a reservation. The .NET race overlaps duplicate attempts with expiry for 20 rounds | Preserve lock order for payment initiation. Test expiry against persisted checkout and define transaction-abort recovery when checkout exists |
 | F-04 · Before payment | [Domain transitions](../src/Dropline.Domain/Reservation.cs) are in memory. SQL constrains status names but has no payment transition procedure, provider record or recovery worker | Persist expected-state transitions and payment references. Verify PAY-01 and PAY-02 before reporting charges |
-| F-05 · Before persistent data | The review found no implemented audit retention, access review or redaction pipeline | Resolve D-04, restrict access and run SEC-01 using synthetic markers |
+| F-05 · Partially verified | API audit inserts use fixed event codes and opaque references. Tests deny audit reads, updates and deletes. Captured logs and audit rows passed the synthetic password, cookie and reset-token check | Resolve D-04 and verify all telemetry destinations and backup access before real data |
 | F-06 · Partially addressed | The [shared launcher](../tests/ReservationRace/database.mjs) wraps startup in cleanup and uses native PostgreSQL control on Windows x64. Normal teardown was verified | Exercise interrupted startup, shutdown failure and fresh-clone setup in DEV-01. Retain a cluster for inspection if shutdown fails |
 
 For the permissions review, PostgreSQL documents [default object privileges](https://www.postgresql.org/docs/18/ddl-priv.html). Check function execution separately from table access. Function execution alone does not establish permission to change underlying tables. For F-03, see [PostgreSQL lock ordering](https://www.postgresql.org/docs/18/explicit-locking.html). For F-01, apply the [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) at every entry point.
@@ -49,6 +49,12 @@ For the permissions review, PostgreSQL documents [default object privileges](htt
 | T-08 | Foreign order read or unauthorized decision | Planned. Scope queries to the authenticated actor. Only the human owner can approve. Avoid disclosing foreign resource existence | API-01, AG-02 |
 | T-09 | Credentials reach a log, model or support transcript | Planned. Keep keys in the client adapter, redact before collection and test denial paths | SEC-01 |
 | T-10 | Unsafe dependencies or leftover test resources | Partial. Dependency lock and cleanup exist. Review package changes and verify clean teardown | DEV-01 |
+
+## Sprint 2 limits
+
+Cookie validation checks the session on each API request. A disabled customer or expired session loses access. If storage is unavailable, protected operations fail. The database failure test temporarily removes session read privileges. It does not simulate every network outage. Recovery delivery is local and opt-in. The developer must protect and remove any pickup files. No email address is verified. Do not use real customer records.
+
+Rate limits are per process. The API can update Identity fields and is a trusted service. Review role separation, Data Protection key storage and rotation, distributed throttling, recovery delivery and audit retention before any shared deployment. The redaction test samples application logging and audit rows only.
 
 ## Authorization policy for the planned service
 

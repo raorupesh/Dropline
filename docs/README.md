@@ -1,8 +1,8 @@
 # Dropline documentation
 
-**Sprint 1 · Draft for review · Local development only**
+**Sprint 2 · Draft for review · Local development only**
 
-Dropline is a flash-sale checkout project for people and delegated shopping agents. The reservation engine has a .NET integration path, independent domain checks and a SQL baseline. The HTTP service exposes only health checks. See [local setup](../README.md) and the six [architecture decision records](ARCHITECTURE.md).
+Dropline is a flash-sale checkout project for people and delegated shopping agents. The current service handles customer accounts and private reservation reads. See [local setup](../README.md), [identity endpoints and decisions](IDENTITY.md) and the [architecture records](ARCHITECTURE.md).
 
 | Question | Start here |
 |---|---|

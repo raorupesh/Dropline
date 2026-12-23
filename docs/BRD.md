@@ -33,6 +33,10 @@ Dropline should let a customer understand whether they are waiting, holding stoc
 
 For the later 500-unit, 10,000-buyer demonstration, report attempted, admitted, reserved, paid, rejected and unresolved counts separately. Measure latency percentiles at the API and compare admission rank by channel. A buyer who leaves the queue does not count as a rejection. Throughput and recovery-time targets remain open until a repeatable environment is specified.
 
+## Sprint 2 scope under BR-05
+
+Customers need a private view of their reservations and a way to end access on another device. Success means one linked profile per registered login, no foreign reservation disclosure in the ownership tests, and denial on the next protected request after revocation. Recovery uses synthetic accounts and a local delivery option. Real outbound email and inventory-changing HTTP requests remain outside this milestone. See [UR-16 through UR-23](REQUIREMENTS.md).
+
 ## Delivery boundaries
 
 1. **Reservation baseline** — one SKU and one currency per drop, integer minor amounts, one unit per customer. A hold is temporary and has no payment effect.

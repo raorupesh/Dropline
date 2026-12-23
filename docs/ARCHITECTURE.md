@@ -2,6 +2,14 @@
 
 [Documentation](README.md) / Architecture · [Diagrams](DIAGRAMS.md) · [Verification record](EVIDENCE.md)
 
+## Sprint 2 · Customer access
+
+The [identity contract and ADRs 007–012](IDENTITY.md) define the browser security boundary. ASP.NET Core Identity uses its EF user store for password, lockout and stamp operations. The minimal user schema supports these fields only. External providers, claims tables and role management require a later migration. Cookie validation resolves an active session and customer before a handler can access the [customer context](../src/Dropline.Application/CustomerContext.cs).
+
+The [account handlers](../src/Dropline.Api/AccountActions.cs) currently coordinate Identity and SQL through the same scoped Accounts context. Registration wraps both writes in one transaction. The [third migration](../src/Dropline.Infrastructure/Sql/003_identity.sql) adds the user, customer, session and audit tables plus an owner-filtered reservation function. Old test reservations have synthetic customer UUIDs, so no foreign key has been added from reservations to customers yet.
+
+The [disposable bootstrap](../tools/Dropline.Local/DisposableDatabase.cs) provisions identity and audit schemas owned by the migrator before applying the three migrations. For an existing Sprint 1 database a database administrator must provision those schemas first. Do not run the disposable bootstrap against a populated installation. The launcher starts the migration process and the HTTP process separately, with only the restricted connection supplied to the latter.
+
 ## Sprint 1 decisions
 
 - [ADR-001 · One commerce application](decisions/ADR-001-modular-monolith.md)
@@ -15,14 +23,14 @@
 
 The [application layer](../src/Dropline.Application/Reservations.cs) checks identifiers and cancellation before delegating to [parameterized Npgsql operations](../src/Dropline.Infrastructure/Stores.cs). Each operation is one database statement. PostgreSQL determines the time, quantity and price. The separate in-memory domain object models later payment transitions. No scheduler runs expiry yet.
 
-The API registers only the reserve capability when a connection is configured. It exposes no commerce endpoints. Readiness checks the database identity and selected privileges. It is a narrow diagnostic, not a complete privilege audit. The AppHost accepts a supplied connection string and monitors the API.
+Sprint 1 registered the reserve capability without an HTTP write route. Sprint 2 adds reservation reads and expands readiness checks to include account and reservation read permissions. The AppHost accepts a supplied connection string and monitors the API.
 
 ### Database setup
 
 The [integration fixture](../tests/Dropline.IntegrationTests/DatabaseFixture.cs) is the executable example for a fresh disposable cluster. It creates three non-superuser logins with temporary passwords. The administrator provisions roles and schema grants. Only the migrator may create application objects in the public schema. Remove implicit function execution by PUBLIC before installation.
 
 1. As `dropline_migrator`, apply [EF Core migrations](../src/Dropline.Infrastructure/ReservationDb.cs) using `Database.MigrateAsync()`. EF tracks the original transaction body and the [restricted operations migration](../src/Dropline.Infrastructure/Sql/002_restricted_operations.sql) in its history. Never run the standalone SQL fixture first on this database.
-2. As `dropline_api`, invoke only `reserve_one`. As `dropline_worker`, invoke only `expire_one`. Neither runtime login needs direct table access. The migration login must never be passed to the HTTP host.
+2. The API can invoke `reserve_one` and `customer_reservations`. The worker can invoke `expire_one`. Neither can directly read or mutate reservation tables. The API has scoped grants on the account and audit tables. The migration login must never be passed to the HTTP host.
 3. Both operations lock the drop before changing a reservation. Expiry looks up the immutable drop ID, locks that drop, then checks state and deadline again. Reconcile counters against active rows before upgrading any populated database. No migration from an untracked schema or destructive downgrade is supported.
 
 ## Historical baseline and target design

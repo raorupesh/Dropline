@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Dropline.IntegrationTests;
 
-public sealed class ReservationTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixture>
+public sealed partial class ReservationTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixture>
 {
     private readonly ReserveItem reserve = new(new PostgresReservations(fixture.Api));
     private readonly ExpireHold expire = new(new PostgresExpiry(fixture.Worker));

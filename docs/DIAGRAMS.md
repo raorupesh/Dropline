@@ -2,9 +2,72 @@
 
 [Documentation](README.md) / Diagrams · [Design decisions](ARCHITECTURE.md) · [Security review](SECURITY.md)
 
-Figures 1–3 describe Sprint 1. Figures 4–6 describe the proposed service. The diagrams use Mermaid and can be read as text in the repository.
+The first two diagrams show Sprint 2. Figures 1–3 document the Sprint 1 baseline. Figures 4–6 describe the proposed service.
 
-## 1. Current execution paths
+## Customer identity and data
+
+```mermaid
+erDiagram
+  USERS ||--|| CUSTOMERS : "linked at registration"
+  USERS ||--o{ SESSIONS : owns
+  USERS o|--o{ SECURITY_EVENTS : "optional actor"
+  CUSTOMERS o|..o{ RESERVATIONS : "logical owner"
+  USERS {
+    uuid Id PK
+    string NormalizedEmail UK
+    string PasswordHash
+    string SecurityStamp
+  }
+  CUSTOMERS {
+    uuid id PK
+    uuid user_id FK
+    boolean active
+  }
+  SESSIONS {
+    uuid id PK
+    uuid user_id FK
+    timestamp issued_at
+    timestamp last_seen
+    timestamp revoked_at
+  }
+```
+
+The audit actor and reservation owner are logical associations. An unknown login has no actor ID. Historical synthetic claims can lack a linked customer.
+
+## Browser workflow
+
+```mermaid
+sequenceDiagram
+  actor Browser
+  participant API as HTTPS API
+  participant Identity as ASP.NET Core Identity
+  participant DB as PostgreSQL
+  Browser->>API: Obtain CSRF token and cookie
+  Browser->>API: Register with token
+  API->>Identity: Validate and create account
+  Identity->>DB: Insert user in transaction
+  API->>DB: Insert profile and audit, then commit
+  API-->>Browser: Accepted
+  Browser->>API: Login with token
+  API->>Identity: Verify password and lockout
+  API->>DB: Check active profile and create session
+  API-->>Browser: Secure session cookie
+  Browser->>API: Request private reservation
+  API->>DB: Validate session, deadlines and owner
+  alt Valid session
+    API->>DB: Read by customer and reservation ID
+    API-->>Browser: Owned row or 404
+  else Revoked or expired
+    API-->>Browser: 401
+  end
+  Browser->>API: Refresh CSRF token then logout
+  API->>DB: Revoke current session and record event
+  API-->>Browser: Clear cookie
+```
+
+Registration rolls back if either insert fails. Repeated registration returns the same accepted status. If a protected request cannot validate its session against the database it fails closed.
+
+## 1. Sprint 1 execution paths
 
 ```mermaid
 flowchart TB
@@ -28,7 +91,7 @@ flowchart TB
 
 The embedded launcher supplies an isolated PostgreSQL instance to xUnit. Testcontainers is an alternative fixture backend. The baseline runner creates its own instance. The API exposes health status only. Neither test path invokes a payment provider.
 
-## 2. Current data model
+## 2. Reservation data model
 
 ```mermaid
 erDiagram

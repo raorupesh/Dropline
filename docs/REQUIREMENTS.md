@@ -22,6 +22,21 @@ Each row defines an observable outcome, the business goal it serves and the chec
 | UR-14 · BR-04 | As an owner I expect my instructions to survive misleading catalog text | A description requests ten units or an unrelated SKU. The server rejects an invalid tool call even if the model follows the text | Planned · AG-03 · T-06 |
 | UR-15 · BR-02 | As a buyer I need usable queue and expiry feedback | Complete the flow by keyboard, announce major state changes without reading every tick, show a text deadline and explain lost position | Planned · UI-01 · T-02 |
 
+## Sprint 2 customer stories
+
+See the [identity contract and verification plan](IDENTITY.md) for endpoint details.
+
+| ID and goal | Customer need | Acceptance and trace |
+|---|---|---|
+| UR-16 · BR-05 | Register once | One linked profile under retries and races. Profile failure rolls back the login · AUTH-01/02/03/14 |
+| UR-17 · BR-05 | Sign in safely | Valid credentials produce a protected cookie. Reject missing antiforgery tokens · AUTH-04/05/09 |
+| UR-18 · BR-05 | Sign out | Reusing the previous cookie fails · AUTH-08 |
+| UR-19 · BR-05 | View my profile | Expired, disabled and unverifiable sessions cannot read it · AUTH-07/11/15 |
+| UR-20 · BR-05 | View my reservations | Only owned rows are visible. Missing and foreign IDs have identical status · AUTH-10 |
+| UR-21 · BR-05 | Limit repeated sign-in attempts | Account lockout and IP limits take effect · AUTH-06 |
+| UR-22 · BR-05 | Manage active sessions | Only the owner can revoke a session · AUTH-12 |
+| UR-23 · BR-05 | Recover access | A successful password reset revokes sessions and prevents token reuse. Delivery is local and opt-in · AUTH-13 and recovery tests |
+
 ## Rules shared across channels
 
 - A drop is open on the half-open interval from opening time inclusive to closing time exclusive. The server determines time and price. A displayed availability count is advisory.

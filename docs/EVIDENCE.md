@@ -2,6 +2,22 @@
 
 [Documentation](README.md) / Engineering evidence
 
+## Sprint 2 · 2026-12-23
+
+Local Windows x64 working tree based on 158a1d1. The ten-project .NET 10 build passed with warnings treated as errors. Nine domain checks, two unit tests and 18 integration cases passed with zero failures or skips. The separate PostgreSQL baseline passed all 20 rounds with ten holds per round. No charge or fulfillment was attempted.
+
+| Test group | Observed result |
+|---|---|
+| [Identity](../tests/Dropline.IntegrationTests/IdentityTests.cs) | Concurrent and repeated registration produced one profile. A forced profile failure rolled back the user. Valid login issued a secure cookie. Unprotected writes and mapped plaintext requests were rejected |
+| Session and ownership | Logout prevented replay. Expired, disabled and unverifiable sessions were denied. Another customer could neither see a reservation nor revoke its owner's session |
+| [Recovery and audit](../tests/Dropline.IntegrationTests/RecoveryTests.cs) | Reset revoked existing access, rejected token reuse and accepted the new password. The test generated the token using the trusted Identity service. File delivery and outbound email were not tested. Synthetic secrets were absent from sampled logs and audit rows |
+| Regression | Seven existing reservation and health cases passed after a third migration. The integration fixture and local launcher share the disposable bootstrap |
+| Live loopback HTTPS | The [launcher](../tools/dev.mjs) started a temporary database and a real Kestrel process. Readiness and antiforgery returned 200, anonymous profile access returned 401 and the launcher exited successfully. Node used the public development certificate as a process-local trust anchor |
+
+The first run returned 400 instead of 404 for an unmapped route. Restricting transport enforcement to mapped API endpoints fixed the regression. The subsequent build also caught two test-analyzer diagnostics. Both were corrected before the final run. See [identity checks](IDENTITY.md) for acceptance criteria.
+
+## Historical baseline
+
 **Run date** — 2026-12-22. Sprint 1 working tree based on 8437ea2. The first reservation implementation was b40ecd5. These are local Windows x64 results. No release, production workload or independent security review is implied.
 
 ## Sprint 1 verification
