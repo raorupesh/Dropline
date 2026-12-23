@@ -2,7 +2,34 @@
 
 [Documentation](README.md) / Engineering evidence
 
-**Reference revision** — b40ecd5, the first reservation implementation. Results below are from the earlier local development session. The documentation pass reviewed source and recorded outcomes without rerunning application tests. Raw console transcripts and a hardware profile are absent from the commit.
+**Run date** — 2026-12-22. Sprint 1 working tree based on 8437ea2. The first reservation implementation was b40ecd5. These are local Windows x64 results. No release, production workload or independent security review is implied.
+
+## Sprint 1 verification
+
+| Check | Final result | What was exercised |
+|---|---|---|
+| Solution build | 9 projects, 0 warnings, 0 errors | Pinned dependencies restored, then built with warnings treated as errors |
+| DOM-01 | 9 of 9 passed | In-memory lifecycle and invalid quantities |
+| [Application unit tests](../tests/Dropline.UnitTests/ReservationTests.cs) | 2 passed, 0 skipped | Missing identifiers and cancellation before dispatch |
+| [.NET integration tests](../tests/Dropline.IntegrationTests/ReservationTests.cs) | 7 passed, 0 skipped | Real PostgreSQL 18, restricted roles, transaction rollback, time boundaries, migrations and in-process HTTP checks |
+| DB-01 | 20 of 20 rounds passed | Separate Node baseline with migration 001 only |
+| Cleanup | Both Node commands exited 0 | No remaining test directories matching the shared launcher's prefix |
+
+### Integration coverage
+
+1. Applied both migrations to a fresh database and invoked the migrator again. Two applied, none pending.
+2. Submitted 1,000 distinct customers through the .NET reserve use case for 10 units. Exactly 10 succeeded. The held count matched 10 distinct customer rows and sold was zero.
+3. In 20 rounds, raced 16 duplicate claims against two attempts to expire the original claim. One release won. Depending on order, zero or one immediate replacement succeeded. After retry if needed, exactly one active claim remained.
+4. Rejected an already closed sale and capped a hold at the close of a drop with 30 seconds left.
+5. Rolled back a successful reservation inside an explicit transaction. No held units or active claims remained.
+6. Verified direct table operations, public schema creation and cross-role execution fail with PostgreSQL insufficient privilege. The authorized use cases succeeded separately.
+7. Liveness returned 200. Readiness returned 503 for missing configuration and for a worker login, then 200 for the API login. A reservation POST returned 404 in every configuration.
+
+**Corrections during verification** — The initial restore reported dependency advisories. Updated and pinned packages restored without reported advisories. Enabling the Aspire CLI bundle cleared the build warning. The initial test runner reported an artifact-directory fallback. The final run with test SDK 18.7.1 in a regular Windows environment completed without that message.
+
+The first seven passing assertions were followed by a stalled Windows shutdown. The first native launch attempt also timed out with inherited process handles. The [shared launcher](../tests/ReservationRace/database.mjs) now uses PostgreSQL's native control utility on Windows x64 with bounded waits and independent handles. Both suites subsequently completed with normal teardown.
+
+**Limits** — The Docker engine was unavailable, so the Testcontainers path was not run. The Aspire project compiled. The dashboard and end-to-end AppHost startup were not exercised. The host tests used ASP.NET Core's in-process test server. No authenticated endpoint or persisted payment exists.
 
 ## What works today
 
@@ -20,7 +47,7 @@ Across the main competition phases, 20 × 1,000 requests produced 200 successful
 
 [Check source](../tests/Dropline.DomainChecks/Program.cs) · [Reservation rules](../src/Dropline.Domain/Reservation.cs)
 
-The checks cover the default duration, exact expiry and single release, the sale-close cap, repeated payment initiation and expiry during payment, capture finality, void finality and three rejected quantities (−1, 0, 2). The example uses a drop with one second remaining for the close cap. The separate 30-second example in UR-04 is still a specification.
+The checks cover the default duration, exact expiry and single release, the sale-close cap, repeated payment initiation and expiry during payment, capture finality, void finality and three rejected quantities (−1, 0, 2). The example uses a drop with one second remaining for the close cap. The .NET integration suite separately exercises the 30-second example in UR-04.
 
 ### DB-01 · Inventory race
 
@@ -32,18 +59,18 @@ The Node harness starts an isolated PostgreSQL 18 instance, applies the migratio
 
 ## Reproduction and evidence capture
 
-Use the [local commands](../README.md) with a disposable workspace. The recorded environment used Windows, .NET SDK 10.0.405 and Node.js 23.11.0. These are observations, not a supported-version matrix. The checks use a console application and a Node script. A solution build alone executes neither check.
+Use the [local commands](../README.md) with a disposable workspace. The recorded environment used Windows, .NET SDK 10.0.405 and Node.js 23.11.0. These are observations, not a supported-version matrix. A solution build alone executes none of the checks.
 
 Record the commit, clean or dirty workspace, OS and hardware, runtime versions, database settings, command, run time, exit code, assertion counts and cleanup status. Retain redacted logs with a run identifier. Record failed attempts and changes made before a rerun. Do not publish secrets or absolute user paths.
 
 ## Outstanding verification
 
-All checks in this table are planned. IDs describe acceptance work and do not imply test files exist.
+These IDs describe remaining acceptance work. DB-02 has partial evidence above.
 
 | ID | Exercise | Required observation |
 |---|---|---|
-| DEV-01 | Follow setup from a clean clone | Both checks pass, database exits and temporary directory is gone |
-| DB-02 | Compare domain and database boundaries, race expiry, a duplicate reservation and checkout | One transition wins, counters match rows, no unhandled deadlock, expired payment cannot start |
+| DEV-01 | Follow setup from a clean clone and exercise interrupted startup | All checks pass, database exits and temporary directory is gone |
+| DB-02 | Extend the successful expiry and duplicate race to persisted payment initiation | One transition wins, counters match rows, no unhandled deadlock, expired payment cannot start |
 | Q-01 | Replay mixed arrivals, rejoin and Redis outage | One rank per customer, ordered eligible admissions, explicit retry or rejoin behavior |
 | UI-01 | Keyboard and assistive-technology walkthrough | Understandable deadline, position and recovery actions without a pointer |
 | API-01 | Retry a hold, change caller identity and request unrelated resources | Owner retrieves the same resource. Unauthorized callers cannot distinguish missing from foreign orders |

@@ -2,7 +2,7 @@
 
 [Documentation](README.md) / Security
 
-**Review basis** — Static review of b40ecd5 and the proposed architecture. The only implemented paths reviewed are the local C# rules, SQL migration and test harnesses. No penetration test, live service assessment, compliance certification or independent security approval has occurred.
+**Review basis** — Local Sprint 1 implementation and proposed architecture. The [integration tests](../tests/Dropline.IntegrationTests/ReservationTests.cs) exercise restricted logins in a temporary database. No penetration test, live service assessment, compliance certification or independent security approval has occurred.
 
 **Decision** — Keep the baseline local with synthetic data. Before a shared service is exposed, resolve identity binding, database permissions, transaction ordering and recovery evidence. Review the agent channel separately before enabling it.
 
@@ -18,7 +18,7 @@
 | Outbox to Kafka and fulfillment | Paid-order evidence and delivery uniqueness | Limit publishers and consumers, validate event identity and deduplicate effects |
 | Services to diagnostics | Tokens, buyer data and decision details | Allowlist fields, redact before export and limit read access |
 
-The [diagrams](DIAGRAMS.md) show where each decision belongs. The current local runner is a trusted fixture. It does not establish user identity.
+The [diagrams](DIAGRAMS.md) show where each decision belongs. The fixture creates temporary credentials. They identify database roles and do not authenticate shoppers. Keep connection strings out of test output. The optional local Aspire launch profile uses loopback HTTP and must stay on a trusted development machine.
 
 ## Source review findings
 
@@ -27,11 +27,11 @@ Priority describes how urgently a finding must be addressed before the relevant 
 | Finding | Observation and consequence | Required closure |
 |---|---|---|
 | F-01 · Before API | The [SQL functions](../src/Dropline.Infrastructure/Sql/001_reservations.sql) accept customer or reservation IDs directly. A UUID alone conveys no authority. No authenticated adapter exists | Resolve ownership on the server, restrict expiry to an authorized worker and demonstrate API-01 |
-| F-02 · Before shared database | The migration defines functions and tables without application-specific grants. The [fixture](../tests/ReservationRace/run.mjs) uses a privileged local account. Counter constraints cannot enforce agreement with every reservation row after arbitrary writes | Separate schema owner, runtime and worker permissions. Inspect effective privileges. Prove disallowed direct updates fail and authorized operations still work |
-| F-03 · Before concurrent checkout | Reservation locks the drop before attempting a unique insert. Expiry updates the reservation before the drop. Contention on a prior customer claim may create a lock-order conflict. The current test awaits release before competing again | Agree on a consistent locking protocol, bound retries for aborted transactions and add DB-02. This is a review hypothesis, not a reproduced deadlock |
+| F-02 · Verified in disposable database | [Migration 002](../src/Dropline.Infrastructure/Sql/002_restricted_operations.sql) fixes the function search paths and restricts execution. The API and worker cannot invoke each other's functions. Direct counter writes, reservation reads and deletes, and public schema creation were denied | Keep the public schema trusted. Verify the grants on each new environment. Standalone migration 001 remains a privileged historical fixture only |
+| F-03 · Partially addressed | Migration 002 makes expiry lock the drop before changing a reservation. The .NET race overlaps duplicate attempts with expiry for 20 rounds | Preserve lock order for payment initiation. Test expiry against persisted checkout and define transaction-abort recovery when checkout exists |
 | F-04 · Before payment | [Domain transitions](../src/Dropline.Domain/Reservation.cs) are in memory. SQL constrains status names but has no payment transition procedure, provider record or recovery worker | Persist expected-state transitions and payment references. Verify PAY-01 and PAY-02 before reporting charges |
 | F-05 · Before persistent data | The review found no implemented audit retention, access review or redaction pipeline | Resolve D-04, restrict access and run SEC-01 using synthetic markers |
-| F-06 · Local tooling | The fixture uses a generated password and temporary directory. Earlier Windows cleanup failures left temporary resources. Startup occurs before the cleanup block | Include startup failure and interruption in DEV-01. Verify that only the test's own resources are removed |
+| F-06 · Partially addressed | The [shared launcher](../tests/ReservationRace/database.mjs) wraps startup in cleanup and uses native PostgreSQL control on Windows x64. Normal teardown was verified | Exercise interrupted startup, shutdown failure and fresh-clone setup in DEV-01. Retain a cluster for inspection if shutdown fails |
 
 For the permissions review, PostgreSQL documents [default object privileges](https://www.postgresql.org/docs/18/ddl-priv.html). Check function execution separately from table access. Function execution alone does not establish permission to change underlying tables. For F-03, see [PostgreSQL lock ordering](https://www.postgresql.org/docs/18/explicit-locking.html). For F-01, apply the [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) at every entry point.
 
@@ -41,7 +41,7 @@ For the permissions review, PostgreSQL documents [default object privileges](htt
 |---|---|---|---|
 | T-01 | Duplicate or excess holds | Partial. Drop lock, one-unit constraint and partial unique index exist. Only the SQL path was exercised | DB-01, DB-02, API-01 |
 | T-02 | Queue bypass or starvation | Planned. One customer rank, signed time-bound admission, per-customer and agent limits, visible reconnect policy | Q-01, UI-01 |
-| T-03 | Expiry releases a unit during payment | Partial. Domain guard and conditional expiry exist separately. Persist one winning transition | DOM-01, DB-02 |
+| T-03 | Expiry releases a unit during payment | Partial. The SQL race covers reservation versus expiry. Payment initiation remains an in-memory guard | DOM-01, DB-02 |
 | T-04 | Retries or a crash duplicate a payment | Planned. Bind key to caller, operation and payload. Reconcile by provider reference before release | PAY-01, PAY-02 |
 | T-05 | Duplicate or invalid fulfillment | Planned. Validate paid state and atomically store inbox and fulfillment effect | EVT-01 |
 | T-06 | Agent exceeds scope, follows catalog instructions or overspends | Planned. Verify signed authority and current binding, validate SKU and currency, reserve budget atomically | AG-01, AG-03 |

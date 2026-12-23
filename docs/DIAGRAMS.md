@@ -2,27 +2,31 @@
 
 [Documentation](README.md) / Diagrams · [Design decisions](ARCHITECTURE.md) · [Security review](SECURITY.md)
 
-Figures 1–3 describe the reservation baseline at b40ecd5. Figures 4–6 describe the proposed service. The diagrams use Mermaid and can be read as text in the repository.
+Figures 1–3 describe Sprint 1. Figures 4–6 describe the proposed service. The diagrams use Mermaid and can be read as text in the repository.
 
 ## 1. Current execution paths
 
 ```mermaid
 flowchart TB
-  subgraph Domain["C# process"]
+  subgraph Domain["Domain checks"]
     Checks[Domain checks] --> Rules[Reservation state and clock rules]
   end
-  subgraph Harness["Node.js test process"]
-    Race[Race runner] --> Pool[pg pool - 32 connections]
-    Race --> Setup[Start temporary database and apply migration]
+  subgraph Integration[".NET integration suite"]
+    Test[xUnit] --> Setup[Roles and EF Core migrations]
+    Test --> App[ReserveItem and ExpireHold]
+    App --> Stores[Npgsql role-specific connections]
+    Test --> Host[In-process HTTP health checks]
   end
   subgraph DB["Local PostgreSQL 18"]
     Functions[reserve_one and expire_one] --> Rows[(drops and reservations)]
   end
-  Pool --> Functions
+  Stores --> Functions
   Setup --> DB
+  Host -->|Readiness only| DB
+  Race[Node SQL baseline] --> Baseline[(Separate PostgreSQL with migration 001)]
 ```
 
-The C# checks exercise an object in memory. The Node runner calls PostgreSQL directly. Neither path starts an HTTP server or invokes a payment provider. A future integration test must show that the two paths agree at time boundaries.
+The embedded launcher supplies an isolated PostgreSQL instance to xUnit. Testcontainers is an alternative fixture backend. The baseline runner creates its own instance. The API exposes health status only. Neither test path invokes a payment provider.
 
 ## 2. Current data model
 
@@ -58,7 +62,7 @@ Every reservation belongs to one drop. A customer UUID currently has no customer
 
 ```mermaid
 sequenceDiagram
-  participant R as Test runner
+  participant R as Application via Npgsql
   participant F as SQL functions
   participant D as Drop row
   participant H as Reservation rows
@@ -77,7 +81,9 @@ sequenceDiagram
   end
   opt Later expiry call
     R->>F: expire_one(id)
-    F->>H: Release only if held and due
+    F->>H: Read immutable drop ID
+    F->>D: Lock drop if reservation exists
+    F->>H: Recheck held state and deadline before release
     alt Row changed
       F->>D: Decrement held in same transaction
       F-->>R: True

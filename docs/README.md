@@ -1,8 +1,8 @@
 # Dropline documentation
 
-**Baseline b40ecd5 · Draft for review · Local development only**
+**Sprint 1 · Draft for review · Local development only**
 
-Dropline is a flash-sale checkout project for people and delegated shopping agents. The first working slice is a reservation engine. The project has two separate test paths for C# rules and PostgreSQL behavior. There is no public checkout service yet.
+Dropline is a flash-sale checkout project for people and delegated shopping agents. The reservation engine has a .NET integration path, independent domain checks and a SQL baseline. The HTTP service exposes only health checks. See [local setup](../README.md) and the six [architecture decision records](ARCHITECTURE.md).
 
 | Question | Start here |
 |---|---|

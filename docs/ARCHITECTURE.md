@@ -9,14 +9,17 @@
 - [ADR-003 · Serialize inventory per drop](decisions/ADR-003-postgresql-inventory.md)
 - [ADR-004 · EF Core migration history and SQL operations](decisions/ADR-004-ef-core-and-sql.md)
 - [ADR-005 · Restricted database capabilities](decisions/ADR-005-database-security.md)
+- [ADR-006 · No unauthenticated reservation route](decisions/ADR-006-authentication-strategy.md)
 
 ## Sprint 1 implementation
 
 The [application layer](../src/Dropline.Application/Reservations.cs) checks identifiers and cancellation before delegating to [parameterized Npgsql operations](../src/Dropline.Infrastructure/Stores.cs). Each operation is one database statement. PostgreSQL determines the time, quantity and price. The separate in-memory domain object models later payment transitions. No scheduler runs expiry yet.
 
+The API registers only the reserve capability when a connection is configured. It exposes no commerce endpoints. Readiness checks the database identity and selected privileges. It is a narrow diagnostic, not a complete privilege audit. The AppHost accepts a supplied connection string and monitors the API.
+
 ### Database setup
 
-Provision three non-superuser logins in a fresh disposable cluster. The administrator provisions roles and schema grants. Only the migrator may create application objects in the public schema. Remove implicit function execution by PUBLIC before installation.
+The [integration fixture](../tests/Dropline.IntegrationTests/DatabaseFixture.cs) is the executable example for a fresh disposable cluster. It creates three non-superuser logins with temporary passwords. The administrator provisions roles and schema grants. Only the migrator may create application objects in the public schema. Remove implicit function execution by PUBLIC before installation.
 
 1. As `dropline_migrator`, apply [EF Core migrations](../src/Dropline.Infrastructure/ReservationDb.cs) using `Database.MigrateAsync()`. EF tracks the original transaction body and the [restricted operations migration](../src/Dropline.Infrastructure/Sql/002_restricted_operations.sql) in its history. Never run the standalone SQL fixture first on this database.
 2. As `dropline_api`, invoke only `reserve_one`. As `dropline_worker`, invoke only `expire_one`. Neither runtime login needs direct table access. The migration login must never be passed to the HTTP host.
