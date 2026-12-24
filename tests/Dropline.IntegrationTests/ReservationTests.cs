@@ -49,7 +49,7 @@ public sealed partial class ReservationTests(DatabaseFixture fixture) : IClassFi
     {
         await using var db = new ReservationDb(fixture.Options);
         await db.Database.MigrateAsync();
-        Assert.Equal(8, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(9, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
     }
 

@@ -40,4 +40,4 @@ sequenceDiagram
 | DELETE /me/agents/{id} | Revoke an owned agent and return 204 |
 | GET /agent/me | Send Authorization with the Bearer scheme. Returns id, name and scope or 401 |
 
-See [signed mandates and approvals](MANDATES.md) for additional spending authority. MCP and external clients remain future work. Do not put keys into prompts or URLs.
+See [signed mandates and approvals](MANDATES.md) for additional spending authority. The [local MCP server](MCP.md) uses a single credential pair. Do not put keys into prompts or URLs.

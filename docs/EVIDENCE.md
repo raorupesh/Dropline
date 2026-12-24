@@ -149,3 +149,9 @@ These IDs describe remaining acceptance work. DB-02 has partial evidence above.
 | SEC-01 | Exercise allowed and denied operations using synthetic secret markers | Audit correlation survives. No markers appear in logs, traces, errors or model inputs |
 
 The later end-to-end test must count paid orders, captured amounts, outstanding holds and fulfillment records independently. Retain reservation-only results as their own baseline.
+
+## Sprint 8 local MCP verification
+
+The Debug solution build passed with warnings treated as errors. All 40 integration tests, nine domain checks and two unit tests passed. The integration suite exercised admission, quantity limits, reservation retries, sibling-agent isolation, concurrent checkout retries, owner approval and competing holds under one cap.
+
+The HTTPS smoke run used disposable PostgreSQL and Redis plus the local worker and real stdio SDK client. At the exact approval threshold the client stopped with a pending order and the owner denied it. With approval disabled the next order reached paid. The smoke test compared reserved and spent cents with the owner ledger for both outcomes. Shopper fulfillment, direct agent approval, denial and revocation also passed. Payments were simulated. This run did not evaluate an external model or IDE host.

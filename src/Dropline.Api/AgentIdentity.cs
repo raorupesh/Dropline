@@ -21,6 +21,7 @@ internal static partial class AgentIdentity
         policies.MapDelete("/{id:guid}", RevokePolicy);
         policies.MapPost("/reviews/{id:guid}", Review);
         app.MapPost("/api/v1/agent/purchases", Purchase).RequireRateLimiting("agents");
+        app.MapPost("/api/v1/agent/tools/{operation}", ToolStep).RequireRateLimiting("agents");
         owner.MapGet("", (Delegate)List);
         owner.MapDelete("/{id:guid}", Revoke);
         app.MapGet("/api/v1/agent/me", (Delegate)Identify).RequireRateLimiting("agents");

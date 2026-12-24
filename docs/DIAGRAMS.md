@@ -249,3 +249,7 @@ flowchart TD
 ```
 
 An approval can never raise the hard cap. A hard-cap rejection creates no budget allocation. An existing unconsumed hold remains subject to expiry. Revocation before initiation prevents payment. Once initiation commits, reconciliation must finish. The absolute approval deadline remains open under D-02 in the [BRD](BRD.md).
+
+## Sprint 8 local agent
+
+See [MCP transport, credential boundaries and checkout sequence](MCP.md) for ADR-029 through ADR-031.

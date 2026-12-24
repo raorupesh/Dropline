@@ -149,6 +149,39 @@ await withRedis(queue => withDatabase(async ({ port, password }) => {
       }
       await call('/me/mandates/' + grant.id, 204, 'DELETE');
       await call('/me/agents/' + agent.id, 204, 'DELETE');
+      await call('/auth/logout', 204, 'POST', {});
+      cookies.clear();
+      const shopper = { email: randomUUID() + '@example.test', password: 'Local-' + randomUUID() };
+      await call('/auth/register', 202, 'POST', { ...shopper, displayName: 'MCP demo' });
+      await call('/auth/login', 204, 'POST', shopper);
+      const machine = await call('/me/agents', 201, 'POST', { name: 'MCP scout' });
+      for (const thresholdCents of [sale.priceCents, 0]) {
+        const permission = await call('/me/agents/' + machine.id + '/mandates', 201, 'POST', {
+          sku: sale.sku, category: sale.category, capCents: sale.priceCents, thresholdCents, minutes: 15
+        });
+        const client = spawn('dotnet', ['src/Dropline.Agent/bin/Debug/net10.0/Dropline.Agent.dll',
+          sale.sku, String(sale.priceCents), '--buy'], {
+          windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'],
+          env: { ...process.env, DROPLINE_AGENT_KEY: machine.key,
+            DROPLINE_MANDATE: permission.mandate, DROPLINE_DEMO_PORT: new URL(origin).port }
+        });
+        let output = '';
+        client.stdout.setEncoding('utf8').on('data', chunk => { output += chunk; });
+        const code = await new Promise((resolve, reject) => {
+          client.once('error', reject);
+          client.once('close', resolve);
+        });
+        if (code !== 0) throw new Error('MCP client failed with exit ' + code);
+        const order = JSON.parse(output.trim().split('\n').at(-1));
+        const policy = (await call('/me/mandates', 200)).find(m => m.id === permission.id);
+        if (order.status !== (thresholdCents ? 'pending' : 'paid') ||
+            policy.reservedCents !== thresholdCents || policy.spentCents !== sale.priceCents - thresholdCents)
+          throw new Error('MCP settlement mismatch');
+        if (thresholdCents)
+          await call('/me/mandates/reviews/' + order.orderId, 200, 'POST', { approve: false });
+        await call('/me/mandates/' + permission.id, 204, 'DELETE');
+      }
+      console.log('MCP smoke passed for owner review and automatic payment');
       console.log('HTTPS smoke passed: shopper fulfillment, agent denial, approval, settlement and revocation');
     } else {
       const code = await Promise.race([closed,workerClosed]);

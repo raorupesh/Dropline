@@ -80,3 +80,7 @@ Deny other operations by default. Invalid credentials, failed authorization and 
 - **Suspected incident** — Restrict the affected operation, preserve redacted evidence and identify the affected interval. Reconcile payment and inventory before reopening. Assign a reviewer, record the decision and add a regression case using the [SDLC procedure](SDLC.md).
 
 Revisit this review when adding an endpoint, identity provider, event consumer, model, telemetry destination, database role or external payment integration. Record an owner and review date for each accepted residual risk. None has been accepted here.
+
+## Sprint 8 local agent
+
+See [MCP transport, credential boundaries and checkout sequence](MCP.md) for ADR-029 through ADR-031.

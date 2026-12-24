@@ -22,7 +22,7 @@ The [identity contract and ADRs 007–012](IDENTITY.md) define the browser secur
 
 The [account handlers](../src/Dropline.Api/AccountActions.cs) currently coordinate Identity and SQL through the same scoped Accounts context. Registration wraps both writes in one transaction. The [third migration](../src/Dropline.Infrastructure/Sql/003_identity.sql) adds the user, customer, session and audit tables plus an owner-filtered reservation function. Old test reservations have synthetic customer UUIDs, so no foreign key has been added from reservations to customers yet.
 
-The [disposable bootstrap](../tools/Dropline.Local/DisposableDatabase.cs) provisions identity and audit schemas owned by the migrator before applying all eight migrations. For an existing Sprint 1 database a database administrator must provision those schemas first. Do not run the disposable bootstrap against a populated installation. The launcher starts the migration process and the HTTP process separately, with only the restricted connection supplied to the latter.
+The [disposable bootstrap](../tools/Dropline.Local/DisposableDatabase.cs) provisions identity and audit schemas owned by the migrator before applying all nine migrations. For an existing Sprint 1 database a database administrator must provision those schemas first. Do not run the disposable bootstrap against a populated installation. The launcher starts the migration process and the HTTP process separately, with only the restricted connection supplied to the latter.
 
 ## Sprint 1 decisions
 
@@ -94,3 +94,7 @@ The proposed approval window lasts up to two minutes from request, bounded by sa
 Aspire orchestrates local services and OpenTelemetry traces. Use classic Kafka consumer groups. Terraform describes an optional Azure demo environment. Keep deployment and paid evaluations opt-in. CI runs domain tests, PostgreSQL and Redis Testcontainers races, payment crash tests, deterministic agent scenarios and a browser smoke test. Keep model evaluation results separate from enforcement tests.
 
 Run 1,000 distinct buyers against 10 units for 20 rounds with successful payments. Assert 10 paid, no duplicate customers, charges or fulfillment, and no remaining holds. Also race expiry against checkout, approval against revocation, two purchases against one budget, and repeated requests against recovery after capture. Inject Redis, Kafka and provider outages. Check counters against attempts after recovery. Measure queue fairness by admission rank separately from purchase conversion. Publish actual k6 results with hardware and errors. Never count unresolved payments as successful recovery.
+
+## Sprint 8 local agent
+
+See [MCP transport, credential boundaries and checkout sequence](MCP.md) for ADR-029 through ADR-031.

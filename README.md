@@ -1,6 +1,6 @@
 # Dropline
 
-Dropline is a flash-sale checkout project for shoppers and delegated buying agents. The local HTTPS API supports customer accounts, revocable sessions and owner-only reservation reads. Shoppers can browse drops, join a waiting room, follow live updates, reserve one unit and cancel a hold. See [Sprint 3 workflows](docs/FLASH-DIAGRAMS.md). [Checkout and fulfillment](docs/CHECKOUT.md) use simulated payment decisions and a local PostgreSQL delivery queue. Agents can make [delegated demo purchases](docs/MANDATES.md) within owner-approved spending limits. External payments, Kafka and MCP remain future work.
+Dropline is a flash-sale checkout project for shoppers and delegated buying agents. The local HTTPS API supports customer accounts, revocable sessions and owner-only reservation reads. Shoppers can browse drops, join a waiting room, follow live updates, reserve one unit and cancel a hold. See [Sprint 3 workflows](docs/FLASH-DIAGRAMS.md). [Checkout and fulfillment](docs/CHECKOUT.md) use simulated payment decisions and a local PostgreSQL delivery queue. Agents can make [delegated demo purchases](docs/MANDATES.md) within owner-approved spending limits. A [local MCP client](docs/MCP.md) exercises the same queue and spending rules. External payments and Kafka remain future work.
 
 ## Documentation
 
@@ -21,7 +21,7 @@ node tests/ReservationRace/run.mjs
 
 No cloud credentials, Docker daemon or paid accounts are needed for this path. Both Node commands use disposable databases. Build again after changing C# because the integration launcher runs with `--no-build`.
 
-- **dotnet.mjs** runs the xUnit integration suite against PostgreSQL 18 with restricted database roles and eight migrations and a disposable Redis server. To use Testcontainers instead, configure `ConnectionStrings__queue` for an isolated disposable Redis instance, start a Docker engine with Linux containers and run `dotnet test tests/Dropline.IntegrationTests --no-build` directly. The fixture creates cluster roles. Use only disposable instances and leave the launcher's test environment variables unset.
+- **dotnet.mjs** runs the xUnit integration suite against PostgreSQL 18 with restricted database roles and nine migrations and a disposable Redis server. To use Testcontainers instead, configure `ConnectionStrings__queue` for an isolated disposable Redis instance, start a Docker engine with Linux containers and run `dotnet test tests/Dropline.IntegrationTests --no-build` directly. The fixture creates cluster roles. Use only disposable instances and leave the launcher's test environment variables unset.
 - **run.mjs** replays the original SQL-only benchmark using migration 001 and a privileged fixture. It runs 20 rounds of 1,000 requests through a pool of 32 connections for 10 units. This measures reservation correctness only.
 
 ## Try the flash-sale API
