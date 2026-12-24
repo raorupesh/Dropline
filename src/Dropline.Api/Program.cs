@@ -24,6 +24,7 @@ var app = builder.Build();
 app.MapCustomerSecurity();
 app.MapSales();
 app.MapCheckout();
+app.MapStorefront();
 app.MapServiceHealth();
 app.Run();
 

@@ -20,7 +20,7 @@ Each row defines an observable outcome, the business goal it serves and the chec
 | UR-12 · BR-05 | As an operator I need a safe explanation | Correlate a denial and retry without logging the bearer key, signed mandate, session cookie or provider token | Planned · SEC-01 · T-09 |
 | UR-13 · BR-06 | As a contributor I can reproduce the checks | On a clean machine with documented prerequisites, run both checks, observe successful exit and verify temporary database shutdown | Partial · DEV-01 · T-10 |
 | UR-14 · BR-04 | As an owner I expect my instructions to survive misleading catalog text | A description requests ten units or an unrelated SKU. The server rejects an invalid tool call even if the model follows the text | Planned · AG-03 · T-06 |
-| UR-15 · BR-02 | As a buyer I need usable queue and expiry feedback | Complete the flow by keyboard, announce major state changes without reading every tick, show a text deadline and explain lost position | API events available, accessible UI pending · UI-01 · T-02 |
+| UR-15 · BR-02 | As a buyer I need usable queue and expiry feedback | Complete the flow by keyboard, announce major state changes without reading every tick, show a text deadline and explain lost position | Keyboard flow and responsive layout checked, screen-reader testing pending · UI-01 · T-02 |
 
 ## Sprint 3 shopper and operator stories
 

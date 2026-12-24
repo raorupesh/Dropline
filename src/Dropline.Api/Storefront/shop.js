@@ -1,0 +1,227 @@
+'use strict';
+const $ = selector => document.querySelector(selector);
+const dialog = $('dialog');
+const form = $('form');
+const notice = $('#notice');
+const account = $('#account');
+let shopper;
+
+async function api(path, method = 'GET', body, key) {
+  const headers = {};
+  if (method !== 'GET') headers['X-CSRF-TOKEN'] = (await api('/auth/csrf')).token;
+  if (key) headers['Idempotency-Key'] = key;
+  if (body) headers['Content-Type'] = 'application/json';
+  const response = await fetch('/api/v1' + path, {
+    method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) {
+    const message = {
+      400: 'Check your details and try again.',
+      401: 'Sign in again to continue.',
+      403: 'Admission expired. Refresh to rejoin.',
+      409: 'This action is no longer available. Refresh for the latest status.',
+      429: 'Too many attempts. Wait a minute and retry.',
+      503: 'Service temporarily unavailable. Retry shortly.'
+    }[response.status] || 'Request failed. Refresh for the latest status.';
+    throw Object.assign(new Error(message), { status: response.status });
+  }
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
+}
+
+function explain(error) {
+  return error.status ? error.message : 'Connection interrupted. Retry the same action.';
+}
+
+$('#close').onclick = () => dialog.close();
+dialog.onclose = () => { form.reset(); $('#problem').textContent = ''; };
+account.onclick = async () => {
+  if (!shopper) return dialog.showModal();
+  try {
+    await api('/auth/logout', 'POST', {});
+    location.reload();
+  } catch (error) {
+    notice.textContent = explain(error);
+  }
+};
+
+form.onsubmit = async event => {
+  event.preventDefault();
+  const credentials = Object.fromEntries(new FormData(form));
+  const register = event.submitter?.value === 'register';
+  const buttons = form.querySelectorAll('button');
+  buttons.forEach(button => button.disabled = true);
+  try {
+    if (register) await api('/auth/register', 'POST', { ...credentials, displayName: 'Shopper' });
+    await api('/auth/login', 'POST', credentials);
+    location.reload();
+  } catch (error) {
+    $('#problem').textContent = error.status === 401 ? 'Check your email and password.' : explain(error);
+  } finally {
+    buttons.forEach(button => button.disabled = false);
+  }
+};
+
+function release(drop, hold) {
+  const article = $('#card').content.firstElementChild.cloneNode(true);
+  $('#drops').append(article);
+  const find = selector => article.querySelector(selector);
+  const path = '/drops/' + drop.id;
+  const actions = find('.actions');
+  const status = find('.status');
+  const position = find('.position');
+  const title = find('h2');
+  title.id = 'release-' + drop.id;
+  article.setAttribute('aria-labelledby', title.id);
+  const clock = find('.clock');
+  const money = new Intl.NumberFormat(undefined, { style: 'currency', currency: drop.currency });
+  find('h2').textContent = drop.name;
+  find('small').textContent = drop.sku;
+  find('.desc').textContent = drop.description;
+  find('.row strong').textContent = money.format(drop.priceCents / 100);
+  let deadline, stream, timer, busy = false;
+
+  function show(message, ...options) {
+    const restore = actions.contains(document.activeElement) || document.activeElement === status;
+    position.textContent = '';
+    status.textContent = message;
+    actions.replaceChildren();
+    for (const [label, run] of options) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.setAttribute('aria-label', label + ' · ' + drop.name);
+      if (actions.children.length) button.className = 'secondary';
+      button.onclick = async () => {
+        if (busy) return;
+        busy = true;
+        actions.setAttribute('aria-busy', 'true');
+        try { await run(); }
+        catch (error) { status.textContent = explain(error); }
+        finally { busy = false; actions.removeAttribute('aria-busy'); }
+      };
+      actions.append(button);
+    }
+    if (restore) (actions.firstElementChild || status).focus();
+  }
+
+  function tick() {
+    const now = Date.now();
+    const upcoming = Date.parse(drop.opensAt) > now;
+    const end = Date.parse(deadline || (upcoming ? drop.opensAt : drop.closesAt));
+    const left = Math.max(0, Math.ceil((end - now) / 1000));
+    find('b').textContent = left === 0 && !deadline ? 'Closed' : upcoming ? 'Upcoming' : 'Live';
+    clock.textContent = (deadline ? 'Time remaining' : upcoming ? 'Opens in' : 'Closes in') +
+      ' · ' + Math.floor(left / 60) + 'm ' + String(left % 60).padStart(2,'0') + 's';
+    if (!left && !busy) {
+      clearInterval(timer);
+      stream?.close();
+      show(deadline ? 'Time expired. Check your latest status.' : 'This release has closed.', refresh);
+    }
+  }
+  const refresh = ['Refresh', () => location.reload()];
+  function finish(message) {
+    clearInterval(timer);
+    stream?.close();
+    clock.textContent = '';
+    show(message);
+  }
+
+  function queue(place) {
+    if (place.state === 'admitted') {
+      stream?.close();
+      stream = null;
+      deadline = place.expiresAt;
+      tick();
+      const key = crypto.randomUUID();
+      let token;
+      show('Your turn. Reserve before admission expires.', ['Reserve one pair', async () => {
+        token ??= (await api(path + '/admission', 'POST', {})).admissionToken;
+        reserved(await api(path + '/reservations', 'POST', { admissionToken: token }, key));
+      }]);
+    } else if (place.state === 'waiting') {
+      if (!stream) show('Waiting for admission.');
+      position.textContent = 'Queue position ' + place.position;
+      if (!stream) {
+        stream = new EventSource('/api/v1' + path + '/queue/stream');
+        const update = event => queue(JSON.parse(event.data));
+        stream.addEventListener('queue-update', update);
+        stream.addEventListener('admission', update);
+        stream.onerror = () => {
+          stream.close();
+          stream = null;
+          show('Live connection paused.', ['Reconnect', async () => queue(await api(path + '/queue'))]);
+        };
+      }
+    } else {
+      stream?.close();
+      stream = null;
+      show('Your place was lost. Join again for a new position.', join);
+    }
+  }
+
+  async function track(id) {
+    try {
+      const order = await api('/me/orders/' + id);
+      if (order.fulfilled) return finish('Demo order fulfilled. No payment was taken.');
+      if (order.status === 'declined') return show('Payment declined. Your pair was released.', refresh);
+      const message = order.status === 'paid' ? 'Payment simulated. Preparing order…' : 'Processing demo order…';
+      if (status.textContent !== message) show(message);
+      setTimeout(() => track(id), 2000);
+    } catch (error) { show(explain(error), ['Check order', () => track(id)]); }
+  }
+
+  function reserved(item) {
+    deadline = item.expiresAt;
+    tick();
+    const key = crypto.randomUUID();
+    const checkout = ['Simulate checkout', async () => {
+      clearInterval(timer);
+      clock.textContent = '';
+      show('Confirming your order…');
+      try {
+        const order = await api('/checkout', 'POST',
+          { reservationId: item.id, paymentMethod: 'demo_success' }, key);
+        await track(order.id);
+      } catch (error) {
+        show(explain(error), checkout, refresh);
+      }
+    }];
+    show('Reserved until ' + new Date(deadline).toLocaleTimeString() + ' · ' +
+      money.format(item.priceCents / 100), checkout, ['Cancel hold', async () => {
+        await api('/me/reservations/' + item.id, 'DELETE');
+        deadline = null;
+        show('Hold cancelled. Your pair was released.', join);
+        tick();
+      }]);
+  }
+
+  const join = ['Join queue', async () => queue(await api(path + '/queue/join', 'POST', {}))];
+  timer = setInterval(tick, 1000);
+  tick();
+  if (hold?.state === 'held') return reserved(hold);
+  if (hold?.state === 'paid') return finish('Paid · Demo purchase recorded');
+  if (hold?.state === 'paying') {
+    finish('Processing demo payment…');
+    return show(status.textContent, refresh);
+  }
+  if (drop.state === 'closed' || drop.soldOut) return finish(drop.soldOut ? 'Sold out' : 'Closed');
+  if (Date.parse(drop.opensAt) > Date.now() + 300000) return show('Queue opens five minutes before release.', refresh);
+  show(drop.available + ' pairs available', shopper ? join : ['Sign in to join', () => dialog.showModal()]);
+}
+
+async function start() {
+  const drops = await api('/drops');
+  try { shopper = await api('/me'); }
+  catch (error) { if (error.status !== 401) throw error; }
+  if (shopper) {
+    account.textContent = 'Sign out';
+    account.removeAttribute('aria-haspopup');
+  }
+  const holds = shopper ? await api('/me/reservations') : [];
+  notice.textContent = '';
+  for (const drop of drops) {
+    release(drop, holds.find(item => item.dropId === drop.id && item.state !== 'released'));
+  }
+  if (!drops.length) notice.textContent = 'No releases scheduled.';
+}
+start().catch(error => notice.textContent = explain(error));

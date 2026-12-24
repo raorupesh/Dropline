@@ -2,6 +2,12 @@
 
 [Documentation](README.md) / Engineering evidence
 
+## Storefront browser review
+
+The local HTTPS build passed 30 integration cases including four storefront asset tests. In the browser a synthetic shopper opened and dismissed the dialog with Escape, registered, joined Ridge Runner, received live admission, reserved and cancelled, rejoined and completed a simulated checkout. Fulfillment appeared on the page. Signing out and signing back in restored the paid reservation.
+
+At viewport widths of 320, 360 and 1280 CSS pixels the document width matched its available width. At 360 pixels the checkout and cancellation controls each measured 284 by 48 CSS pixels. The browser accessibility tree exposed distinct product actions and keyboard focus moved from queue status to reservation and checkout. These checks exclude screen-reader audio, physical device testing and formal accessibility certification. See the [storefront walkthrough](STOREFRONT.md).
+
 ## Sprints 4 and 5 - Local checkout and fulfillment
 
 The warning-as-error build passed with zero warnings. Nine domain checks, two unit tests and 27 integration cases passed. The HTTPS smoke test registered a shopper, joined the queue, reserved and cancelled, rejoined and reserved again, then polled the new order until paid and fulfilled.

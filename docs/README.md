@@ -1,8 +1,10 @@
 # Dropline documentation
 
-**Sprints 4 and 5 · Draft for review · Local development only**
+**Sprint 6 · Draft for review · Local development only**
 
 Dropline is a flash-sale checkout project for people and delegated shopping agents. The current service handles customer accounts and [flash sales](FLASH-SALES.md). See [checkout decisions and workflows](CHECKOUT.md) and the [seven Sprint 3 diagrams](FLASH-DIAGRAMS.md). See [local setup](../README.md), [identity endpoints and decisions](IDENTITY.md) and the [architecture records](ARCHITECTURE.md).
+
+Try the [browser storefront and shopper workflow](STOREFRONT.md).
 
 | Question | Start here |
 |---|---|

@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Storefront/*" />
     <ProjectReference Include="../Dropline.Infrastructure/Dropline.Infrastructure.csproj" />
     <ProjectReference Include="../Dropline.ServiceDefaults/Dropline.ServiceDefaults.csproj" />
   </ItemGroup>

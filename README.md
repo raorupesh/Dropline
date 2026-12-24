@@ -32,6 +32,8 @@ After the Debug build and npm installation above, use an existing ASP.NET Core H
 node tools/dev.mjs
 ```
 
+Open [the local storefront](https://localhost:7186/) after startup. Follow the [shopper walkthrough](docs/STOREFRONT.md) to try the queue and simulated checkout.
+
 The launcher starts disposable loopback PostgreSQL and Redis, creates restricted roles, applies migrations, seeds two drops, starts the worker and runs the API at `https://localhost:7186`. Use synthetic data only. Stop with Ctrl+C. Accounts and reservations disappear when the database shuts down. No email is sent. See the [identity contract](docs/IDENTITY.md) for registration, login and password recovery.
 
 Use `node tools/dev.mjs --smoke` for a short HTTPS check when Node trusts the development certificate. The smoke test verifies readiness, token issuance and anonymous denial, registration, login, catalog, worker admission, reservation, cancellation, simulated checkout and fulfillment. See the [API contract](docs/FLASH-SALES.md). Keep certificate validation enabled.
