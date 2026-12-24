@@ -9,7 +9,8 @@ node_modules/
 
 # Personal planning and editor preferences
 /02-dropline.md
-.vscode/
+**/.vscode/*
+!/.vscode/mcp.json
 .idea/
 *.user
 *.suo

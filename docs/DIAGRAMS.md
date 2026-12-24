@@ -253,3 +253,47 @@ An approval can never raise the hard cap. A hard-cap rejection creates no budget
 ## Sprint 8 local agent
 
 See [MCP transport, credential boundaries and checkout sequence](MCP.md) for ADR-029 through ADR-031.
+
+## Sprint 9 local AI architecture
+
+```mermaid
+flowchart LR
+    Editor[VS Code] -->|stdio| Read[Read-only MCP process]
+    Ask[Console preview] -->|Prompt only| Model[Loopback Ollama]
+    Model -->|Candidate query| Check[Validate literal term]
+    Check -->|Accepted| Read
+    Check -->|Rejected| Stop[Stop preview]
+    Read -->|Authenticated reads| API[Local HTTPS API]
+    Buy[Explicit console purchase] --> Write[Purchase MCP process]
+    Write -->|Delegated steps| API
+    API --> Redis[Shared queue]
+    API --> DB[PostgreSQL mandates and orders]
+```
+
+## Sprint 9 preview and permission checks
+
+```mermaid
+sequenceDiagram
+    participant C as Preview client
+    participant O as Ollama
+    participant M as Read-only MCP
+    participant A as Dropline API
+    C->>O: Extract product text
+    O-->>C: Structured query
+    alt Invalid or invented query
+        C-->>C: Stop before tool calls
+    else Literal query
+        C->>M: Read permission and search catalog
+        M->>A: Check credentials and fetch data
+        A-->>M: Scope, balance and products
+        M-->>C: Structured results
+        C->>C: Apply scope and price ceiling
+        opt Matching release
+            C->>M: Check availability
+            M->>A: Read drop status
+            A-->>M: Stock estimate
+            M-->>C: Return status for preview
+        end
+    end
+    Note over M,A: Any write on this server stops before the API
+```

@@ -10,8 +10,8 @@ using ModelContextProtocol.Server;
 
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
 builder.Logging.ClearProviders();
-builder.Services.AddSingleton<Shop>();
-builder.Services.AddMcpServer().WithStdioServerTransport().WithTools<Shop>();
+using var shop = new Shop(args is ["--allow-purchase"]);
+builder.Services.AddMcpServer().WithStdioServerTransport().WithTools(shop);
 await builder.Build().RunAsync();
 
 [McpServerToolType]
@@ -20,8 +20,11 @@ public sealed class Shop : IDisposable
     private readonly HttpClient api;
     private readonly string mandate;
 
-    public Shop()
+    private readonly bool allowPurchase;
+
+    public Shop(bool allowPurchase)
     {
+        this.allowPurchase = allowPurchase;
         var key = Environment.GetEnvironmentVariable("DROPLINE_AGENT_KEY");
         mandate = Environment.GetEnvironmentVariable("DROPLINE_MANDATE") ?? "";
         if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(mandate))
@@ -47,6 +50,8 @@ public sealed class Shop : IDisposable
 
     private async Task<string> Step(string action,Guid target,Guid requestId,CancellationToken ct)
     {
+        if (!allowPurchase && action is not ("permission" or "order"))
+            throw new McpException("This server is read-only.");
         var body = new { mandate, target, requestId, quantity=1 };
         var value = await Request(new HttpRequestMessage(HttpMethod.Post,"agent/tools/"+action)
             { Content=JsonContent.Create(body) },ct);

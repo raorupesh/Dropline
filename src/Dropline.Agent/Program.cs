@@ -3,9 +3,9 @@ using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
 if (args.Length is < 2 or > 3 || !long.TryParse(args[1],out var cap) || cap <= 0 ||
-    (args.Length==3 && args[2]!="--buy"))
+    (args.Length==3 && args[2] is not ("--buy" or "--ask")))
 {
-    Console.Error.WriteLine("Usage: Dropline.Agent <name-or-sku> <maximum-cents> [--buy]");
+    Console.Error.WriteLine("Usage: Dropline.Agent <name-or-sku> <maximum-cents> [--buy | --ask]");
     return 2;
 }
 var server = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
@@ -16,9 +16,11 @@ using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
 var ct = timeout.Token;
 try
 {
+    var buy = args is [_, _, "--buy"];
+    var query = args is [_, _, "--ask"] ? await OllamaSearch.Extract(args[0], ct) : args[0];
     var options = new StdioClientTransportOptions
     {
-        Name = "Dropline", Command = "dotnet", Arguments = [server],
+        Name = "Dropline", Command = "dotnet", Arguments = [server, buy ? "--allow-purchase" : "--read-only"],
         EnvironmentVariables = new Dictionary<string,string?>
         {
             ["DROPLINE_AGENT_KEY"] = Environment.GetEnvironmentVariable("DROPLINE_AGENT_KEY"),
@@ -42,7 +44,7 @@ try
     var scope = await Call("list_my_mandates",new());
     var maximum = Math.Min(cap,scope.GetProperty("remainingCents").GetInt64());
     var sku = scope.GetProperty("sku").GetString();
-    var products = await Call("search_products",new() { ["query"]=args[0],
+    var products = await Call("search_products",new() { ["query"]=query,
         ["category"]=scope.GetProperty("category").GetString() });
     var candidates = products.EnumerateArray().Where(item =>
         item.GetProperty("currency").GetString()=="USD" && item.GetProperty("state").GetString()=="open" &&
@@ -60,7 +62,7 @@ try
     if (info.GetProperty("available").GetInt32()<=0) return 3;
     Console.WriteLine(JsonSerializer.Serialize(new { dropId=drop,sku=choice.GetProperty("sku"),
         priceCents=choice.GetProperty("priceCents") }));
-    if (args.Length==2) return 0;
+    if (!buy) return 0;
     while (true)
     {
         var place = await Call("join_queue",new() { ["drop_id"]=drop });

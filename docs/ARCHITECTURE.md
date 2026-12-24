@@ -98,3 +98,7 @@ Run 1,000 distinct buyers against 10 units for 20 rounds with successful payment
 ## Sprint 8 local agent
 
 See [MCP transport, credential boundaries and checkout sequence](MCP.md) for ADR-029 through ADR-031.
+
+## Sprint 9 model and editor boundaries
+
+[ADR-032 and ADR-033](LOCAL-AI.md) isolate query extraction from spending authority. The optional console adapter uses the Ollama HTTP API directly. The editor launches an independent read-only MCP process. See the [workflow diagrams](DIAGRAMS.md).

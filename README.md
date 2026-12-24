@@ -4,6 +4,8 @@ Dropline is a flash-sale checkout project for shoppers and delegated buying agen
 
 ## Documentation
 
+Try [local AI previews and the read-only VS Code MCP server](docs/LOCAL-AI.md). After the setup below, run `node tools/dev.mjs --smoke --ollama` with Ollama running and `qwen2.5:0.5b` installed. The standard smoke run needs no model.
+
 Start with the [documentation index](docs/README.md) for business requirements, user stories and the delivery process. The [diagrams](docs/DIAGRAMS.md) distinguish the current reservation engine from the proposed checkout service. See the [security review](docs/SECURITY.md) for open risks and the [verification record](docs/EVIDENCE.md) for measured results.
 
 ## Run locally

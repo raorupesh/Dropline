@@ -1,0 +1,30 @@
+{
+  "servers": {
+    "dropline": {
+      "type": "stdio",
+      "command": "dotnet",
+      "args": [
+        "${workspaceFolder}/src/Dropline.Mcp/bin/Debug/net10.0/Dropline.Mcp.dll",
+        "--read-only"
+      ],
+      "env": {
+        "DROPLINE_AGENT_KEY": "${input:droplineKey}",
+        "DROPLINE_MANDATE": "${input:droplineMandate}"
+      }
+    }
+  },
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "droplineKey",
+      "description": "Dropline demo agent key",
+      "password": true
+    },
+    {
+      "type": "promptString",
+      "id": "droplineMandate",
+      "description": "Dropline demo signed mandate",
+      "password": true
+    }
+  ]
+}

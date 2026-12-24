@@ -58,4 +58,6 @@ The first command previews a matching release. The second can spend up to 12,000
 | checkout | hold_id | One delegated attempt per hold |
 | get_order | order_id | Current status using the delegated attempt ID |
 
-Migration 009 binds each hold to a mandate. A hold locks inventory. Budget is checked again at checkout because other orders may have consumed it. Only the authenticated owner can approve or deny a pending purchase. The client uses structured fields and requires no model download, cloud account or paid API. External IDE integration and model-driven planning remain unverified.
+Migration 009 binds each hold to a mandate. A hold locks inventory. Budget is checked again at checkout because other orders may have consumed it. Only the authenticated owner can approve or deny a pending purchase. The deterministic client requires no model download, cloud account or paid API.
+
+Since Sprint 9 the server defaults to read-only. All seven tools remain discoverable. Only the explicit purchase client launches the server with `--allow-purchase`. See [local AI previews and VS Code](LOCAL-AI.md) for setup and limits.

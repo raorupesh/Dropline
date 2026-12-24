@@ -1,3 +1,4 @@
+import { checkEditor } from './editor-smoke.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -159,20 +160,31 @@ await withRedis(queue => withDatabase(async ({ port, password }) => {
         const permission = await call('/me/agents/' + machine.id + '/mandates', 201, 'POST', {
           sku: sale.sku, category: sale.category, capCents: sale.priceCents, thresholdCents, minutes: 15
         });
-        const client = spawn('dotnet', ['src/Dropline.Agent/bin/Debug/net10.0/Dropline.Agent.dll',
-          sale.sku, String(sale.priceCents), '--buy'], {
-          windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'],
-          env: { ...process.env, DROPLINE_AGENT_KEY: machine.key,
-            DROPLINE_MANDATE: permission.mandate, DROPLINE_DEMO_PORT: new URL(origin).port }
-        });
-        let output = '';
-        client.stdout.setEncoding('utf8').on('data', chunk => { output += chunk; });
-        const code = await new Promise((resolve, reject) => {
-          client.once('error', reject);
-          client.once('close', resolve);
-        });
-        if (code !== 0) throw new Error('MCP client failed with exit ' + code);
-        const order = JSON.parse(output.trim().split('\n').at(-1));
+        async function runClient(query, mode) {
+          const client = spawn('dotnet', ['src/Dropline.Agent/bin/Debug/net10.0/Dropline.Agent.dll',
+            query, String(sale.priceCents), mode], {
+            windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'],
+            env: { ...process.env, DROPLINE_AGENT_KEY: machine.key,
+              DROPLINE_MANDATE: permission.mandate, DROPLINE_DEMO_PORT: new URL(origin).port }
+          });
+          let output = '';
+          client.stdout.setEncoding('utf8').on('data', chunk => { output += chunk; });
+          const code = await new Promise((resolve, reject) => {
+            client.once('error', reject);
+            client.once('close', resolve);
+          });
+          if (code !== 0) throw new Error('MCP client failed with exit ' + code);
+          return JSON.parse(output.trim().split('\n').at(-1));
+        }
+        if (thresholdCents) {
+          await checkEditor(root, machine.key, permission.mandate, new URL(origin).port, sale);
+          if (process.argv.includes('--ollama')) {
+            const preview = await runClient('Please find ' + sale.sku, '--ask');
+            if (preview.dropId !== sale.id || preview.orderId) throw new Error('Unexpected Ollama preview');
+            console.log('Ollama local preview passed');
+          }
+        }
+        const order = await runClient(sale.sku, '--buy');
         const policy = (await call('/me/mandates', 200)).find(m => m.id === permission.id);
         if (order.status !== (thresholdCents ? 'pending' : 'paid') ||
             policy.reservedCents !== thresholdCents || policy.spentCents !== sale.priceCents - thresholdCents)

@@ -155,3 +155,13 @@ The later end-to-end test must count paid orders, captured amounts, outstanding 
 The Debug solution build passed with warnings treated as errors. All 40 integration tests, nine domain checks and two unit tests passed. The integration suite exercised admission, quantity limits, reservation retries, sibling-agent isolation, concurrent checkout retries, owner approval and competing holds under one cap.
 
 The HTTPS smoke run used disposable PostgreSQL and Redis plus the local worker and real stdio SDK client. At the exact approval threshold the client stopped with a pending order and the owner denied it. With approval disabled the next order reached paid. The smoke test compared reserved and spent cents with the owner ledger for both outcomes. Shopper fulfillment, direct agent approval, denial and revocation also passed. Payments were simulated. This run did not evaluate an external model or IDE host.
+
+## Sprint 9 local AI and editor verification
+
+The isolated Debug build passed with warnings treated as errors. All 40 integration tests, eight unit tests, nine domain checks and 20 inventory race rounds passed. Unit cases cover literal extraction, duplicate and extra fields, invented values, empty text and incorrect types.
+
+VS Code 1.151.1 accepted the server definition and both masked inputs through its CLI in an isolated profile. The [editor smoke harness](../tools/editor-smoke.mjs) launched the workspace command with synthetic credentials, discovered seven tools, searched the seeded catalog and verified read-only denial for queue, reserve and checkout. This verifies CLI registration and protocol behavior separately. Interactive Copilot chat was outside the run.
+
+Ollama 0.40.25 with qwen2.5:0.5b returned a query that produced the expected seeded release without an order in the preview response. The separate purchase checks passed for owner review and automatic settlement. Shopper fulfillment, denial, approval and revocation passed over HTTPS. One live prompt establishes connectivity and a working example. It does not measure model accuracy or adversarial robustness.
+
+Reproduce with the [local AI guide](LOCAL-AI.md).
