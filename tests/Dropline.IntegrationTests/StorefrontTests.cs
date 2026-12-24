@@ -10,6 +10,7 @@ public sealed partial class ReservationTests
     [InlineData("/", "text/html")]
     [InlineData("/shop.css", "text/css")]
     [InlineData("/shop.js", "text/javascript")]
+    [InlineData("/mandates.js", "text/javascript")]
     [InlineData("/runner.svg", "image/svg+xml")]
     public async Task PublicStorefrontRequiresHttps(string path, string type)
     {

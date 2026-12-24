@@ -4,6 +4,8 @@
 
 [Checkout and fulfillment controls](CHECKOUT.md) cover duplicate payment attempts, foreign access and duplicate deliveries. The demo methods are public synthetic switches. Never enable them for real goods.
 
+The [agent identity boundary](AGENT-IDENTITY.md) separates customer sessions from agent bearer keys. An agent also needs a [signed mandate](MANDATES.md) to request a purchase. The service checks the token digest and locks the live policy before counting pending, processing and paid amounts. Owner decisions require a session and CSRF protection. Owners should revoke exposed keys immediately. The local API allows 60 agent requests per source IP per minute per process. Do not log bearer headers or credential issuance responses.
+
 **Review basis** — Local Sprint 3 implementation and [flash-sale threat review T-11 through T-22](FLASH-SALES.md) and proposed architecture. The [identity tests](../tests/Dropline.IntegrationTests/IdentityTests.cs) and [recovery tests](../tests/Dropline.IntegrationTests/RecoveryTests.cs) use a disposable database. No penetration test, compliance certification or independent security approval has occurred.
 
 **Decision** — Keep the baseline local with synthetic data. Before a shared service is exposed, resolve identity binding, database permissions, transaction ordering and recovery evidence. Review the agent channel separately before enabling it.
@@ -46,8 +48,8 @@ For the permissions review, PostgreSQL documents [default object privileges](htt
 | T-03 | Expiry releases a unit during payment | Partial. The SQL race covers reservation versus expiry. Payment initiation remains an in-memory guard | DOM-01, DB-02 |
 | T-04 | Retries or a crash duplicate a payment | Planned. Bind key to caller, operation and payload. Reconcile by provider reference before release | PAY-01, PAY-02 |
 | T-05 | Duplicate or invalid fulfillment | Planned. Validate paid state and atomically store inbox and fulfillment effect | EVT-01 |
-| T-06 | Agent exceeds scope, follows catalog instructions or overspends | Planned. Verify signed authority and current binding, validate SKU and currency, reserve budget atomically | AG-01, AG-03 |
-| T-07 | Split orders, stale approval or revoked authority | Planned. Check cumulative threshold, exact purchase and live authority under lock before payment starts | AG-02 |
+| T-06 | Agent exceeds scope, follows catalog instructions or overspends | Signed authority, live binding, scope and atomic spending checks implemented locally. Model attack evaluations remain pending | AG-01, AG-03 |
+| T-07 | Split orders, stale approval or revoked authority | Cumulative threshold, attempt-specific decisions, timeouts and revocation verified locally | AG-02 |
 | T-08 | Foreign order read or unauthorized decision | Planned. Scope queries to the authenticated actor. Only the human owner can approve. Avoid disclosing foreign resource existence | API-01, AG-02 |
 | T-09 | Credentials reach a log, model or support transcript | Planned. Keep keys in the client adapter, redact before collection and test denial paths | SEC-01 |
 | T-10 | Unsafe dependencies or leftover test resources | Partial. Dependency lock and cleanup exist. Review package changes and verify clean teardown | DEV-01 |

@@ -2,6 +2,21 @@
 
 [Documentation](README.md) / Engineering evidence
 
+## Sprint 7 - Agent identity, signed mandates and approvals
+
+An isolated build passed with zero warnings and errors. Nine domain checks, two unit tests and 38 integration tests passed. The [HTTPS smoke test](../tools/dev.mjs) reached shopper fulfillment. A second owner issued a signed permission. A cookie-free agent submitted two purchases. The owner denied the first and approved the second. The test checked reserved and spent amounts before and after each decision, then revoked the permission and agent.
+
+[Agent tests](../tests/Dropline.IntegrationTests/AgentTests.cs) verified owner separation, antiforgery, omission of credentials from listings, bearer and session separation, idempotent revocation and audit counts. Ten concurrent registration requests for one owner produced five registrations and five conflicts. A simulated DOM check exercised literal rendering of agent names, clearing the one-time key on panel close and revocation. A second simulated DOM check exercised the permission form, threshold validation, hiding the signed permission, literal text rendering, balances, approval, denial and revocation. No screen reader or live browser was used for the new panels.
+
+[Mandate tests](../tests/Dropline.IntegrationTests/MandateTests.cs) exercised the following cases against disposable Redis and PostgreSQL.
+
+- AG-01. USD 140 and USD 40 requests raced against a USD 150 cap. One was accepted, the other conflicted and only one order existed. A sibling agent, altered token and out-of-scope SKU were refused.
+- AG-02. USD 100 spent plus USD 50 requested hit the USD 150 threshold. Denial left USD 100 spent and zero reserved. The API rejected a foreign owner, missing CSRF, a missing decision and an agent acting as approver.
+- Five simultaneous retries after shared queue admission returned the same pending attempt. Revoking the mandate twice freed the unit without creating an order. The agent could still authenticate.
+- A forced overdue decision released inventory. Revoking the agent released another pending attempt while an already approved purchase settled successfully.
+
+These checks cover a local simulation. They do not establish multi-instance signing, external payment handling or model resistance to malicious instructions.
+
 ## Storefront browser review
 
 The local HTTPS build passed 30 integration cases including four storefront asset tests. In the browser a synthetic shopper opened and dismissed the dialog with Escape, registered, joined Ridge Runner, received live admission, reserved and cancelled, rejoined and completed a simulated checkout. Fulfillment appeared on the page. Signing out and signing back in restored the paid reservation.

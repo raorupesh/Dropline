@@ -29,6 +29,12 @@ async Task Repeat(string name, int seconds, Func<Task> job)
 var orders = new OrderWorker(source);
 var payments = Repeat("payments", 1, orders.Payments);
 var fulfillment = Repeat("fulfillment", 1, orders.Fulfillment);
+var reviews = Repeat("approval expiry", 1, async () =>
+{
+    await using var command = source.CreateCommand("SELECT public.timeout_review()");
+    for (var i = 0; i < 50; i++)
+        if (await command.ExecuteScalarAsync(token) is not true) break;
+});
 var sweep = Repeat("expiry", 1, async () => { await store.Sweep(token); });
 var reconcile = Repeat("reconciliation", 30, async () =>
 {
@@ -40,5 +46,5 @@ var admit = Repeat("admission", 1, async () =>
 {
     foreach (var sale in await store.Catalog(worker: true)) await room.Tick(sale);
 });
-try { await Task.WhenAll(sweep, reconcile, admit, payments, fulfillment); }
+try { await Task.WhenAll(sweep, reconcile, admit, payments, fulfillment, reviews); }
 catch (OperationCanceledException) when (token.IsCancellationRequested) { }

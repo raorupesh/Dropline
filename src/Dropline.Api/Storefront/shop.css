@@ -1,4 +1,18 @@
 *{box-sizing:border-box}
+#permissions{margin:20px 0;padding:18px;background:white;border-radius:12px}
+#permissions summary{cursor:pointer;font-weight:700}
+#permissions select,#permissions textarea{display:block;font:inherit;width:100%;padding:10px}
+#permissions button,#permissions p{margin:10px 8px 0 0}
+#permissions section{padding:12px 0;border-top:1px solid #ddd;overflow-wrap:anywhere}
+#grant{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px;align-items:end}
+#grant label,#grant input,#grant select{min-width:0}
+#agents{margin:20px 0;padding:18px;background:white;border-radius:12px}
+#agents summary{cursor:pointer;font-weight:700}
+#agents p,#agents button{margin-top:12px}
+#agents ul{padding:0}
+#agents li{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #dddeda;padding:10px 0}
+#agents span{color:inherit;overflow-wrap:anywhere}
+#agents input{font-size:16px}
 body{margin:0;background:#f6f5f0;color:#19201d;font:16px/1.5 system-ui,sans-serif}
 header,main{width:min(1120px,92%);margin:auto}
 header,.row,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px}

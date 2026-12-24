@@ -1,7 +1,7 @@
 'use strict';
 const $ = selector => document.querySelector(selector);
 const dialog = $('dialog');
-const form = $('form');
+const form = $('dialog form');
 const notice = $('#notice');
 const account = $('#account');
 let shopper;
@@ -201,7 +201,7 @@ function release(drop, hold) {
   if (hold?.state === 'held') return reserved(hold);
   if (hold?.state === 'paid') return finish('Paid · Demo purchase recorded');
   if (hold?.state === 'paying') {
-    finish('Processing demo payment…');
+    finish('Pending approval or payment. Check Spending permissions and approvals for agent requests.');
     return show(status.textContent, refresh);
   }
   if (drop.state === 'closed' || drop.soldOut) return finish(drop.soldOut ? 'Sold out' : 'Closed');
@@ -216,6 +216,8 @@ async function start() {
   if (shopper) {
     account.textContent = 'Sign out';
     account.removeAttribute('aria-haspopup');
+    setupAgents();
+    $('#permissions').hidden = false;
   }
   const holds = shopper ? await api('/me/reservations') : [];
   notice.textContent = '';
@@ -225,3 +227,98 @@ async function start() {
   if (!drops.length) notice.textContent = 'No releases scheduled.';
 }
 start().catch(error => notice.textContent = explain(error));
+
+function setupAgents() {
+  const panel = $('#agents');
+  const list = $('#agent-list');
+  const create = $('#new-agent');
+  const message = $('#agent-status');
+  const issued = $('#issued');
+  const field = $('#issued input');
+  const submit = $('#new-agent button');
+  let generation = 0;
+  let creating = false;
+  panel.hidden = false;
+
+  function forget() {
+    field.value = '';
+    issued.hidden = true;
+    submit.disabled = creating;
+    message.textContent = '';
+  }
+  $('#issued button').onclick = () => { forget(); create.elements.name.focus(); };
+  window.addEventListener('pagehide', forget);
+  panel.ontoggle = () => {
+    generation++;
+    forget();
+    list.replaceChildren();
+    if (panel.open) refresh();
+  };
+
+  async function refresh() {
+    const current = ++generation;
+    try {
+      const agents = await api('/me/agents');
+      if (!panel.open || current !== generation) return;
+      list.replaceChildren();
+      for (const agent of agents) {
+        const row = document.createElement('li');
+        const label = document.createElement('span');
+        const used = agent.lastUsedAt ? new Date(agent.lastUsedAt).toLocaleString() : 'Never';
+        label.textContent = agent.name + (agent.revokedAt ? ' · Revoked' : ' · Last used ' + used);
+        row.append(label);
+        if (!agent.revokedAt) {
+          const revoke = document.createElement('button');
+          revoke.type = 'button';
+          revoke.className = 'secondary';
+          revoke.textContent = 'Revoke';
+          revoke.setAttribute('aria-label', 'Revoke ' + agent.name);
+          revoke.onclick = async () => {
+            if (!confirm('Revoke access for ' + agent.name + '? This cannot be undone.')) return;
+            revoke.disabled = true;
+            try {
+              await api('/me/agents/' + agent.id, 'DELETE');
+              forget();
+              message.textContent = 'Agent revoked.';
+              create.elements.name.focus();
+              await refresh();
+            } catch (error) {
+              revoke.disabled = false;
+              message.textContent = explain(error);
+            }
+          };
+          row.append(revoke);
+        }
+        list.append(row);
+      }
+      if (!agents.length) message.textContent = 'No agents registered.';
+      document.dispatchEvent(new Event('agents-changed'));
+    } catch (error) { message.textContent = explain(error); }
+  }
+
+  create.onsubmit = async event => {
+    event.preventDefault();
+    if (creating || !issued.hidden) return;
+    creating = true;
+    submit.disabled = true;
+    const current = generation;
+    try {
+      const result = await api('/me/agents', 'POST', { name: create.elements.name.value.trim() });
+      create.reset();
+      if (current === generation && panel.open) {
+        field.value = result.key;
+        issued.hidden = false;
+        message.textContent = 'Registered. This key is shown once.';
+        field.focus();
+        field.select();
+      }
+      if (panel.open) await refresh();
+    } catch (error) {
+      message.textContent = error.status === 409 ? 'Five agents are active. Revoke one to register another.'
+        : error.status ? explain(error) : 'Check the agent list before retrying. Revoke any entry whose key was lost.';
+    } finally {
+      creating = false;
+      submit.disabled = !issued.hidden;
+    }
+  };
+}

@@ -107,7 +107,49 @@ await withRedis(queue => withDatabase(async ({ port, password }) => {
         if (i === 29) throw new Error('Order did not reach fulfillment');
         await new Promise(resolve => setTimeout(resolve, 500));
       }
-      console.log('HTTPS smoke passed: identity, queue, cancellation, checkout and fulfillment');
+      // Exercise delegated checkout using a fresh owner and a cookie-free client.
+      await call('/auth/logout', 204, 'POST', {});
+      cookies.clear();
+      const owner = { email: randomUUID() + '@example.test', password: 'Local-' + randomUUID() };
+      await call('/auth/register', 202, 'POST', { ...owner, displayName: 'Demo owner' });
+      await call('/auth/login', 204, 'POST', owner);
+      const agent = await call('/me/agents', 201, 'POST', { name: 'Demo scout' });
+      const sale = drops.find(drop => drop.state === 'open');
+      const grant = await call('/me/agents/' + agent.id + '/mandates', 201, 'POST', {
+        category: sale.category, sku: sale.sku, capCents: sale.priceCents,
+        thresholdCents: sale.priceCents, minutes: 10
+      });
+      async function waitForAttempt(key, status) {
+        for (let i = 0; i < 25; i++) {
+          const reply = await fetch(origin + '/api/v1/agent/purchases', {
+            method: 'POST', signal: AbortSignal.timeout(5000),
+            headers: { Authorization: 'Bearer ' + agent.key, 'Idempotency-Key': key,
+              'Content-Type': 'application/json' },
+            body: JSON.stringify({ mandate: grant.mandate, dropId: sale.id })
+          });
+          if (!reply.ok) throw new Error('Agent purchase returned ' + reply.status);
+          const attempt = await reply.json();
+          if (attempt.status === status) return attempt;
+          await new Promise(resolve => setTimeout(resolve, 750));
+        }
+        throw new Error('Agent attempt did not reach ' + status);
+      }
+      for (const approve of [false, true]) {
+        const key = randomUUID();
+        const pending = await waitForAttempt(key, 'pending');
+        const [policy] = await call('/me/mandates', 200);
+        if (policy.reservedCents !== sale.priceCents || policy.spentCents !== 0)
+          throw new Error('Pending budget mismatch');
+        await call('/me/mandates/reviews/' + pending.id, 200, 'POST', { approve });
+        const final = await waitForAttempt(key, approve ? 'paid' : 'denied');
+        const [settled] = await call('/me/mandates', 200);
+        if (final.id !== pending.id || settled.reservedCents !== 0 ||
+            settled.spentCents !== (approve ? sale.priceCents : 0))
+          throw new Error('Agent settlement mismatch');
+      }
+      await call('/me/mandates/' + grant.id, 204, 'DELETE');
+      await call('/me/agents/' + agent.id, 204, 'DELETE');
+      console.log('HTTPS smoke passed: shopper fulfillment, agent denial, approval, settlement and revocation');
     } else {
       const code = await Promise.race([closed,workerClosed]);
       if (!stopping && code !== 0) throw new Error('API exited unexpectedly');

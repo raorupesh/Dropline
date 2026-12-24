@@ -25,6 +25,7 @@ app.MapCustomerSecurity();
 app.MapSales();
 app.MapCheckout();
 app.MapStorefront();
+app.MapAgents();
 app.MapServiceHealth();
 app.Run();
 

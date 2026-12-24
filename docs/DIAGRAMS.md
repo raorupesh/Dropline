@@ -2,6 +2,8 @@
 
 [Documentation](README.md) / Diagrams · [Design decisions](ARCHITECTURE.md) · [Security review](SECURITY.md)
 
+See the [agent registration and revocation sequence](AGENT-IDENTITY.md) and [delegated approval workflow](MANDATES.md).
+
 See the [checkout sequence and fulfillment workflow](CHECKOUT.md) for Sprints 4 and 5.
 
 Start with the [Sprint 3 architecture, capacity, multi-tab, sequence, lifecycle, data and recovery diagrams](FLASH-DIAGRAMS.md).

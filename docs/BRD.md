@@ -59,7 +59,7 @@ Real payments, shipping integrations, multi-region operation, full product admin
 | ID | Owner role | Resolve before |
 |---|---|---|
 | D-01 | Product and accessibility | Storefront design — define keyboard, countdown warning and additional-time behavior within stock limits |
-| D-02 | Product and engineering | Agent checkout — decide whether approval may extend a normal hold and define the absolute deadline |
+| D-02 | Product and engineering | [ADR-028](MANDATES.md) limits approval to the earlier of mandate expiry and the original hold deadline, capped by sale close |
 | D-03 | Operations | Failure testing — set maximum unresolved payment age, escalation owner and recovery objective |
 | D-04 | Security and product | Persistent user data — set retention periods for audit, idempotency, payment and telemetry records |
 | D-05 | Product | Queue launch — local decision in [ADR-020](decisions/ADR-020-redis-recovery.md). Restart the queue after full loss and preserve database holds |

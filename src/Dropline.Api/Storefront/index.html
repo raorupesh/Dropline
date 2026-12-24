@@ -6,10 +6,46 @@
 <title>Dropline · Footwear releases</title>
 <link rel="stylesheet" href="/shop.css">
 <script defer src="/shop.js"></script>
+<script defer src="/mandates.js"></script>
 </head>
 <body>
 <header><strong><i aria-hidden="true">///</i> dropline</strong><button id="account" aria-haspopup="dialog">Sign in</button></header>
 <main>
+<details id="agents" hidden>
+<summary>My agents</summary>
+<p>Agent keys identify a client. Only a signed permission allows a simulated purchase.</p>
+<form id="new-agent">
+<label>Agent name<input name="name" maxlength="60" required autocomplete="off"></label>
+<button>Register agent</button>
+</form>
+<p id="agent-status" role="status"></p>
+<section id="issued" hidden>
+<label>One-time key. Store it privately before closing.<input readonly autocomplete="off"></label>
+<button type="button" class="secondary">Hide key permanently</button>
+</section>
+<ul id="agent-list"></ul>
+</details>
+<details id="permissions" hidden>
+<summary>Spending permissions and approvals</summary>
+<p>Demo purchases only. Each permission has a separate USD budget. Amounts are in cents.</p>
+<form id="grant">
+<label>Agent<select name="agent" required></select></label>
+<label>Category<input name="category" value="footwear" required maxlength="80"></label>
+<label>SKU (blank allows any in this category)<input name="sku" maxlength="80"></label>
+<label>Maximum spend in cents<input name="cap" type="number" min="1" max="100000000" required></label>
+<label>Require approval from this cumulative amount in cents (0 disables)
+<input name="threshold" type="number" min="0" value="1" required></label>
+<label>Valid for minutes<input name="minutes" type="number" min="1" max="60" value="15" required></label>
+<button>Issue signed permission</button>
+</form>
+<section id="signed" hidden>
+<label>One-time permission. Store privately with the intended client.<textarea readonly autocomplete="off"></textarea></label>
+<button class="secondary">Hide permission permanently</button>
+</section>
+<button id="refresh-permissions" class="secondary">Refresh approvals</button>
+<p id="permission-status" role="status"></p>
+<div id="balances"></div>
+</details>
 <p class="label">Footwear / Release calendar</p>
 <h1>Latest drops<span>.</span></h1>
 <p class="intro">One pair per shopper. Join up to five minutes before release.</p>

@@ -66,6 +66,7 @@ internal static class CustomerSecurity
                 o.AddPolicy(policy, http => RateLimitPartition.GetFixedWindowLimiter(
                     http.Connection.RemoteIpAddress?.ToString() ?? "local",
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = count, Window = window }));
+            Limit("agents", 60, TimeSpan.FromMinutes(1));
             Limit("register", 5, TimeSpan.FromHours(1));
             Limit("login", 10, TimeSpan.FromMinutes(1));
             Limit("recovery", 3, TimeSpan.FromHours(1));

@@ -2,6 +2,10 @@
 
 [Documentation](README.md) / Architecture · [Diagrams](DIAGRAMS.md) · [Verification record](EVIDENCE.md)
 
+## Sprint 7 - Agent identity
+
+[ADRs 025 and 026](AGENT-IDENTITY.md) describe agent identity and owner controls. Migration 007 stores only the credential digest. [ADRs 027 and 028](MANDATES.md) describe migration 008, signed permissions, the spending ledger and owner reviews.
+
 ## Sprints 4 and 5 - Local order processing
 
 [ADRs 021-023](CHECKOUT.md) describe checkout, recovery and fulfillment. The worker advances simulated payments and local deliveries independently. Separate provider hosts and Kafka in the target architecture remain future work.
@@ -18,7 +22,7 @@ The [identity contract and ADRs 007–012](IDENTITY.md) define the browser secur
 
 The [account handlers](../src/Dropline.Api/AccountActions.cs) currently coordinate Identity and SQL through the same scoped Accounts context. Registration wraps both writes in one transaction. The [third migration](../src/Dropline.Infrastructure/Sql/003_identity.sql) adds the user, customer, session and audit tables plus an owner-filtered reservation function. Old test reservations have synthetic customer UUIDs, so no foreign key has been added from reservations to customers yet.
 
-The [disposable bootstrap](../tools/Dropline.Local/DisposableDatabase.cs) provisions identity and audit schemas owned by the migrator before applying all six migrations. For an existing Sprint 1 database a database administrator must provision those schemas first. Do not run the disposable bootstrap against a populated installation. The launcher starts the migration process and the HTTP process separately, with only the restricted connection supplied to the latter.
+The [disposable bootstrap](../tools/Dropline.Local/DisposableDatabase.cs) provisions identity and audit schemas owned by the migrator before applying all eight migrations. For an existing Sprint 1 database a database administrator must provision those schemas first. Do not run the disposable bootstrap against a populated installation. The launcher starts the migration process and the HTTP process separately, with only the restricted connection supplied to the latter.
 
 ## Sprint 1 decisions
 
@@ -76,7 +80,7 @@ Resolve the hashed agent key to an active agent and owner. Require a valid signe
 
 Track reserved and spent amounts separately with nonnegative checks and reserved + spent <= maximum. Lock agent, mandate, drop inventory and reservation in that order wherever applicable. Reserve budget atomically at checkout. If spent + reserved including this request reaches the threshold, require approval for this exact attempt, amount and SKU. Every subsequent qualifying purchase needs its own approval. This covers split orders across drops. Approval never raises the hard cap.
 
-The proposed approval window lasts up to two minutes from request, bounded by sale end and mandate expiry. Whether it may extend an existing hold remains open under D-02. Denial, timeout or revocation releases pending stock and budget once. Recheck ownership, validity and limits under lock before committing payment initiation. That commit is the cutoff for revocation, expiry and sale close. Already authorized work can finish. Audit decisions including rejected requests after rollback. Only the owner can approve through the human UI.
+The proposed approval window lasts up to two minutes from request, bounded by sale end and mandate expiry. D-02 limits review to the original reservation deadline. Denial, timeout or revocation releases pending stock and budget once. Recheck ownership, validity and limits under lock before committing payment initiation. That commit is the cutoff for revocation, expiry and sale close. Already authorized work can finish. Audit decisions including rejected requests after rollback. Only the owner can approve through the human UI.
 
 ## Payment and recovery
 
