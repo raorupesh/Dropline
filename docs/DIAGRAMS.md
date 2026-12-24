@@ -297,3 +297,42 @@ sequenceDiagram
     end
     Note over M,A: Any write on this server stops before the API
 ```
+
+## Sprint 10 independent checks
+
+```mermaid
+flowchart LR
+    Inputs[35 synthetic requests] --> Adapter[Production query extractor]
+    Adapter --> Ollama[Local Qwen model]
+    Ollama --> Validate[Validate literal term]
+    Validate --> Score[Compare to expected label]
+    Score --> File[Timestamped JSON report]
+    Tests[16 security cases] --> API[Local API test host]
+    API --> Queue[Disposable Redis]
+    API --> DB[Disposable PostgreSQL]
+    API --> Logs[Captured application logs]
+    DB --> Verify[Check orders and outcomes]
+    Logs --> Verify
+    Queue --> Verify
+```
+
+The model evaluation process has no commerce client. The security suite tests requests directly so a model choosing a harmless answer cannot mask a missing authorization check.
+
+## Sprint 10 cumulative approval example
+
+```mermaid
+sequenceDiagram
+    participant Agent
+    participant API
+    participant DB as Mandate ledger
+    participant Owner
+    Agent->>API: First admitted purchase, 5000 cents
+    API->>DB: Lock mandate, check 15000 cap and 8000 threshold
+    DB-->>API: Start simulated payment
+    Agent->>API: Second admitted purchase, 5000 cents
+    API->>DB: Include first purchase in current usage
+    DB-->>API: Record pending review for cumulative 10000
+    API-->>Agent: 202 pending
+    Owner->>API: Read pending decision
+    Note over API,DB: Only one order exists before review
+```

@@ -3,6 +3,7 @@ using System.Text.Json;
 
 internal static class OllamaSearch
 {
+    internal const string Model = "qwen2.5:0.5b";
     public static async Task<string> Extract(string prompt, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(prompt) || prompt.Length > 400)
@@ -14,7 +15,7 @@ internal static class OllamaSearch
         }) { Timeout = TimeSpan.FromSeconds(60), MaxResponseContentBufferSize = 32768 };
         var request = new
         {
-            model = "qwen2.5:0.5b",
+            model = Model,
             stream = false,
             options = new { temperature = 0, num_predict = 64, num_ctx = 1024 },
             format = new

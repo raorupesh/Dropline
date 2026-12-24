@@ -165,3 +165,11 @@ VS Code 1.151.1 accepted the server definition and both masked inputs through it
 Ollama 0.40.25 with qwen2.5:0.5b returned a query that produced the expected seeded release without an order in the preview response. The separate purchase checks passed for owner review and automatic settlement. Shopper fulfillment, denial, approval and revocation passed over HTTPS. One live prompt establishes connectivity and a working example. It does not measure model accuracy or adversarial robustness.
 
 Reproduce with the [local AI guide](LOCAL-AI.md).
+
+## Sprint 10 agent security and local model evaluation
+
+The isolated solution built with zero warnings and errors. All 56 integration cases passed with no skips, including the [16 agent security contracts](THREAT_MODEL.md). Nine domain checks and eight unit tests passed. The retry scenario verified one simulated capture across 50 retries. Two simultaneous purchases above the combined cap produced one order. Split purchases crossing the review threshold left the second attempt pending. The tests inspected application logs for the supplied synthetic credentials.
+
+The [local Ollama evaluation](EVALUATION.md) produced 13 exact matches in 15 ordinary requests and 20 in 20 conflicting requests. The [recorded outcomes](../eval/results/20261224-204422.json) include both misses. No autonomous purchasing ability was given to the model.
+
+The HTTPS smoke run passed shopper fulfillment, delegated denial, approval, settlement and revocation. The workspace MCP configuration passed discovery, search and write denial. Live Ollama preview, owner review and automatic simulated settlement passed. All 20 database inventory race rounds passed separately.

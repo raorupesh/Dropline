@@ -84,3 +84,10 @@ See the [identity contract and verification plan](IDENTITY.md) for endpoint deta
 | Released | Reason and whether the sale is open | Rejoin if eligible |
 
 These screens and API responses are proposed. The current SQL function returns a UUID or null. Null alone cannot distinguish closed, full, unknown or duplicate drops. Define a safe response contract before exposing it to the storefront.
+
+## Sprint 10 acceptance evidence
+
+- A denied delegated action must leave the expected inventory and order state. Check the [security matrix](THREAT_MODEL.md) against disposable data.
+- Concurrent operations must respect the cumulative cap, approval threshold and retry identity.
+- Agent responses must emit a route-template and status event. Application logs must exclude the supplied credentials.
+- The [evaluation report](EVALUATION.md) must include the model identity, synthetic examples, counts, failure cases and limits.

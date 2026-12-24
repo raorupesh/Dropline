@@ -108,6 +108,21 @@ internal static class CustomerSecurity
     public static void MapCustomerSecurity(this WebApplication app)
     {
         app.UseRouting();
+        var audit = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Dropline.AgentAudit");
+        app.Use(async (http, next) =>
+        {
+            var route = (http.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
+            if (route?.StartsWith("/api/v1/agent/", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                // Only the route template and status are recorded, including rate-limit refusals.
+                http.Response.OnStarting(() =>
+                {
+                    audit.LogInformation("Agent request {Route} returned {Status}", route, http.Response.StatusCode);
+                    return Task.CompletedTask;
+                });
+            }
+            await next();
+        });
         app.UseRateLimiter();
         app.Use(async (http, next) =>
         {

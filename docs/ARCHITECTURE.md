@@ -102,3 +102,11 @@ See [MCP transport, credential boundaries and checkout sequence](MCP.md) for ADR
 ## Sprint 9 model and editor boundaries
 
 [ADR-032 and ADR-033](LOCAL-AI.md) isolate query extraction from spending authority. The optional console adapter uses the Ollama HTTP API directly. The editor launches an independent read-only MCP process. See the [workflow diagrams](DIAGRAMS.md).
+
+## ADR-034 · Separate extraction scoring from authorization tests
+
+Run the [local evaluation](EVALUATION.md) as a console project sharing the production query adapter. The evaluation never constructs an MCP client. Exercise the [server controls](THREAT_MODEL.md) independently using the application test host, real disposable stores and a simulated payment worker. See the [two paths](DIAGRAMS.md).
+
+## ADR-035 · Observe decisions without logging credentials
+
+Register the agent response callback after routing and before rate limiting. The audit event contains the matched route template and status. It excludes the raw request path, query, headers and payload. This records early refusals even when no trusted mandate ID is available. The existing database event stream remains the source for attributable policy decisions.

@@ -88,3 +88,7 @@ See [MCP transport, credential boundaries and checkout sequence](MCP.md) for ADR
 ## Sprint 9 model and editor controls
 
 The [preview path](LOCAL-AI.md) accepts one literal search term. The model has no tool dispatcher. The read-only MCP process checks its mode for each write. An editor with access to genuine credentials remains trusted because the same credentials could be used outside that process. Use temporary synthetic accounts, review the workspace command before starting it and revoke credentials after the demo. A remote chat provider could receive tool responses if connected separately.
+
+## Sprint 10 agent controls
+
+See the [threat model and 16-case acceptance matrix](THREAT_MODEL.md) for trust boundaries, observable decisions and log coverage. The [local evaluation](EVALUATION.md) records search-term accuracy separately from authorization. Do not treat successful text extraction as proof of safe purchases.

@@ -1,6 +1,8 @@
 # Dropline documentation
 
-**Sprint 9 · Draft for review · Local development only**
+**Sprint 10 · Draft for review · Local development only**
+
+Review the [agent threat model](THREAT_MODEL.md), [Ollama evaluation results](EVALUATION.md) and [security workflows](DIAGRAMS.md).
 
 See [local MCP tools](MCP.md) and [Ollama, VS Code and the preview workflow](LOCAL-AI.md).
 
