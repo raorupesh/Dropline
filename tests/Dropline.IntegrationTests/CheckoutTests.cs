@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -60,6 +61,43 @@ public sealed partial class ReservationTests
         Assert.Equal(1L,await Scalar("SELECT count(*) FROM fulfillments WHERE order_id=$1",id));
         Assert.Equal(0L,await Scalar("SELECT count(*) FROM local_delivery d JOIN paid_outbox e ON e.id=d.event_id WHERE e.order_id=$1",id));
         Assert.Equal(path,(await Pay(client,claim,key)).Headers.Location!.ToString());
+    }
+
+    [Theory]
+    [InlineData("demo_success")]
+    [InlineData("demo_decline")]
+    public async Task TraceParentSurvivesReplayAndClearsOnCompletion(string method)
+    {
+        var spans = new System.Collections.Concurrent.ConcurrentQueue<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name is "Dropline.Api" or "Dropline.Orders",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = spans.Enqueue
+        };
+        ActivitySource.AddActivityListener(listener);
+        using var site = Site();
+        using var client = Browser(site);
+        var buyer = await CreateShopper(client);
+        var claim = Assert.IsType<Guid>(await reserve.ExecuteAsync(await NewDrop(1),buyer));
+        var key = Guid.NewGuid();
+        var result = await Pay(client,claim,key,method);
+        Assert.Equal(HttpStatusCode.Accepted,result.StatusCode);
+        var parent = Assert.Single(spans,s=>s.OperationName=="/api/v1/checkout");
+        const string sql = "SELECT coalesce(trace_parent,'') FROM orders WHERE reservation_id=$1";
+        Assert.Equal(parent.Id,await Scalar(sql,claim));
+        Assert.Equal(result.Headers.Location,(await Pay(client,claim,key,method)).Headers.Location);
+        Assert.Equal(parent.Id,await Scalar(sql,claim));
+        var worker = new OrderWorker(fixture.Worker);
+        await worker.Payments();
+        Assert.Single(spans,s=>s.OperationName=="payment.settle" && s.ParentSpanId==parent.SpanId);
+        if (method=="demo_success")
+        {
+            Assert.Equal(parent.Id,await Scalar(sql,claim));
+            await worker.Fulfillment();
+            Assert.Single(spans,s=>s.OperationName=="delivery.consume" && s.ParentSpanId==parent.SpanId);
+        }
+        Assert.Equal("",await Scalar(sql,claim));
     }
 
     [Fact]

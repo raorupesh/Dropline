@@ -108,6 +108,7 @@ internal static class CustomerSecurity
     public static void MapCustomerSecurity(this WebApplication app)
     {
         app.UseRouting();
+        app.Use(Dropline.ServiceDefaults.CommerceTelemetry.ObserveRequest);
         var audit = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Dropline.AgentAudit");
         app.Use(async (http, next) =>
         {

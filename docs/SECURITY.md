@@ -96,3 +96,7 @@ See the [threat model and 16-case acceptance matrix](THREAT_MODEL.md) for trust 
 ## Sprint 11 local benchmark boundaries
 
 The [launcher](../load/run.mjs) uses synthetic identities, loopback HTTPS and temporary database credentials. The replay subprocess receives a short-lived test session through its process environment. A local process with sufficient access could read it. Run on a trusted test host. Keep TLS checks enabled and never use production data. The published aggregate JSON excludes cookies, mandates, session and customer IDs, machine names and raw logs. k6 usage reporting is disabled for the runs.
+
+## Sprint 12 telemetry and delivery
+
+Treat trace context as untrusted correlation data. It never authorizes an operation. The custom API spans use route templates and response status, and worker names come from fixed operations. The [trace smoke test](../tools/trace-smoke.mjs) scans in-memory exports for synthetic credential markers. This is a regression check, not a guarantee about arbitrary third-party logging. Keep dashboard login URLs, runtime logs and configuration private. Do not forward local ports. The [workflow](../.github/workflows/verify.yml) uses pinned actions, a read-only repository token and isolated test data. It has no deployment credentials.

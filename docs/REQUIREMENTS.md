@@ -98,3 +98,9 @@ These screens and API responses are proposed. The current SQL function returns a
 - Verify shopper and delegated checkout against inventory, payment captures, spending limits and fulfillment. Replays must return the same order.
 - Verify the admission order when demand exceeds stock and reject new reservations during Redis loss.
 - Account for all processing orders after interruption and drain outstanding delivery work. See the [load](LOADTEST.md) and [recovery](RESILIENCE.md) reports.
+
+## Sprint 12 acceptance evidence
+
+- Replaying checkout must preserve the original parent span. Declined and fulfilled orders must clear it.
+- Verify a shared synthetic trace for queue, reservation and checkout, both correlated worker operations and both metric names.
+- Verify the release layout and infrastructure contracts without publishing or provisioning cloud services. See [operations](OPERATIONS.md).

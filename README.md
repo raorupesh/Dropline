@@ -27,7 +27,7 @@ node tests/ReservationRace/run.mjs
 
 No cloud credentials, Docker daemon or paid accounts are needed for this path. Both Node commands use disposable databases. Build again after changing C# because the integration launcher runs with `--no-build`.
 
-- **dotnet.mjs** runs the xUnit integration suite against PostgreSQL 18 with restricted database roles and nine migrations and a disposable Redis server. To use Testcontainers instead, configure `ConnectionStrings__queue` for an isolated disposable Redis instance, start a Docker engine with Linux containers and run `dotnet test tests/Dropline.IntegrationTests --no-build` directly. The fixture creates cluster roles. Use only disposable instances and leave the launcher's test environment variables unset.
+- **dotnet.mjs** runs the xUnit integration suite against PostgreSQL 18 with restricted database roles and ten migrations and a disposable Redis server. To use Testcontainers instead, configure `ConnectionStrings__queue` for an isolated disposable Redis instance, start a Docker engine with Linux containers and run `dotnet test tests/Dropline.IntegrationTests --no-build` directly. The fixture creates cluster roles. Use only disposable instances and leave the launcher's test environment variables unset.
 - **run.mjs** replays the original SQL-only benchmark using migration 001 and a privileged fixture. It runs 20 rounds of 1,000 requests through a pool of 32 connections for 10 units. This measures reservation correctness only.
 
 ## Try the flash-sale API
@@ -50,4 +50,4 @@ Use `node tools/dev.mjs --smoke` for a short HTTPS check when Node trusts the de
 
 Use `/health/live` and `/health/ready` on the running host. To test missing configuration independently, run `dotnet run --project src/Dropline.Api --no-build --launch-profile http` on loopback port 5186. Expect HTTP 200 for liveness and 503 for readiness. Mapped identity routes reject plaintext HTTP.
 
-The optional Aspire AppHost expects an existing, migrated database via `ConnectionStrings__reservations` using only the restricted API login. It starts the API and monitors readiness. It does not provision the database, Redis or worker. Use the Node launcher for the complete flow. Keep the value outside Git and never use the migration login for the API. See [database setup](docs/ARCHITECTURE.md) for prerequisites.
+Run `node tools/dev.mjs --aspire` to launch the API and worker under Aspire with disposable PostgreSQL and Redis. Run `node tools/trace-smoke.mjs` separately to verify OpenTelemetry export and correlation. See the [operations guide](docs/OPERATIONS.md) for local setup, workflow checks and release packaging.

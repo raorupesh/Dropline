@@ -181,3 +181,11 @@ The first 60-second HTTPS catalog ramp completed 2,400 reads with zero failures 
 During the interruption drill four persisted orders recovered as two paid and two declined. Two outstanding outbox entries drained after a delivery lock was released. A Redis outage blocked a new reservation with 503 while checkout of an existing hold succeeded. Rejoining after a cold restart sold the remaining unit. Final inventory drift was zero.
 
 See the [workload profiles and raw metrics](LOADTEST.md), [failure boundaries](RESILIENCE.md) and [recovery sequence](DIAGRAMS.md). Run `node load/verify.mjs` to check the recorded aggregate files without starting any services.
+
+## Sprint 12 operations and observability
+
+A separate local source snapshot built with warnings treated as errors. The integration suite passed 58 cases with no skips, including two new checkout parent retention and cleanup cases. Eight unit tests, nine domain checks and 20 inventory race rounds passed. The [trace smoke test](../tools/trace-smoke.mjs) received queue, reservation and checkout spans on the same synthetic trace, verified the checkout parent IDs for settlement and delivery, and received both metrics. No configured credential markers were detected.
+
+The Aspire launcher reached the local dashboard sign-in redirect (HTTP 302) and completed shopper fulfillment, MCP search and write denial, owner approval and automatic settlement. The automated export assertions used the independent in-memory receiver. No claim is made about visual inspection of a signed-in dashboard.
+
+The local Release publish and [package checks](../tools/check-package.mjs) passed for the API and worker. Actionlint checked the workflow. Compose configuration validation and Terraform formatting, initialization, validation and one plan test passed. Docker Engine was unavailable and WSL was absent. No containers were started. No GitHub-hosted job, artifact upload, cloud deployment or Terraform apply was performed. See [operations](OPERATIONS.md) for reproduction.

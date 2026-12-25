@@ -8,6 +8,7 @@ import { withRedis } from './redis.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const origin = 'https://localhost:7186';
 const smoke = process.argv.includes('--smoke');
+const aspire = process.argv.includes('--aspire');
 
 await withRedis(queue => withDatabase(async ({ port, password }) => {
   const api = randomUUID().replaceAll('-', '');
@@ -18,29 +19,40 @@ await withRedis(queue => withDatabase(async ({ port, password }) => {
       DROPLINE_LOCAL_ADMIN: password, DROPLINE_LOCAL_API: api, DROPLINE_LOCAL_WORKER: workerSecret }
   });
 
-  const worker = spawn('dotnet', ['src/Dropline.Worker/bin/Debug/net10.0/Dropline.Worker.dll'], {
+  const workerDb = `Host=127.0.0.1;Port=${port};Database=postgres;Username=dropline_worker;Password=${workerSecret}`;
+  const apiDb = `Host=127.0.0.1;Port=${port};Database=postgres;Username=dropline_api;Password=${api}`;
+  const worker = aspire ? null : spawn('dotnet', ['src/Dropline.Worker/bin/Debug/net10.0/Dropline.Worker.dll'], {
     cwd: root, stdio: 'inherit', windowsHide: true,
     env: { ...process.env, ConnectionStrings__queue: queue,
-      ConnectionStrings__worker:
-        `Host=127.0.0.1;Port=${port};Database=postgres;Username=dropline_worker;Password=${workerSecret}` }
+      ConnectionStrings__worker: workerDb }
   });
-  const workerClosed = new Promise(resolve => worker.once('close', resolve));
-  const child = spawn('dotnet', ['src/Dropline.Api/bin/Debug/net10.0/Dropline.Api.dll',
+  const child = aspire ? spawn('dotnet', ['bin/Debug/net10.0/Dropline.AppHost.dll'], {
+    cwd: fileURLToPath(new URL('../src/Dropline.AppHost/', import.meta.url)),
+    stdio: ['pipe','inherit','inherit'], windowsHide: true,
+    env: { ...process.env, DROPLINE_PARENT_PIPE:'1', ASPNETCORE_ENVIRONMENT:'Development',
+      ASPNETCORE_URLS:'http://localhost:15886', ASPIRE_ALLOW_UNSECURED_TRANSPORT:'true',
+      ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL:'http://localhost:15887',
+      ASPIRE_RESOURCE_SERVICE_ENDPOINT_URL:'http://localhost:15888',
+      ConnectionStrings__queue:queue, ConnectionStrings__worker:workerDb, ConnectionStrings__reservations:apiDb }
+  }) : spawn('dotnet', ['src/Dropline.Api/bin/Debug/net10.0/Dropline.Api.dll',
     '--urls', origin], {
     cwd: root, stdio: 'inherit', windowsHide: true,
     env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', ConnectionStrings__queue: queue,
-      ConnectionStrings__reservations:
-        `Host=127.0.0.1;Port=${port};Database=postgres;Username=dropline_api;Password=${api}` }
+      ConnectionStrings__reservations: apiDb }
   });
   const closed = new Promise((resolve, reject) => {
     child.once('error', reject);
     child.once('close', resolve);
   });
+  const workerClosed = worker ? new Promise(resolve => worker.once('close', resolve)) : closed;
   let stopping = false;
   function stop() {
     stopping = true;
-    if (child.exitCode === null) child.kill();
-    if (worker.exitCode === null) worker.kill();
+    if (child.exitCode === null) {
+      if (aspire) child.stdin.end();
+      else child.kill();
+    }
+    if (worker && worker.exitCode === null) worker.kill();
   }
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
@@ -48,30 +60,41 @@ await withRedis(queue => withDatabase(async ({ port, password }) => {
     if (smoke) {
       // TLS verification stays enabled. Use the public development certificate
       // as a process-local trust anchor when the OS trust store is unavailable.
-      for (let i = 0; i < 60; i++) {
+      const attempts = aspire ? 240 : 60;
+      for (let i = 0; i < attempts; i++) {
         if (child.exitCode !== null) throw new Error('API stopped during startup');
         try {
           const ready = await fetch(origin + '/health/ready', { signal: AbortSignal.timeout(3000) });
           if (ready.ok) break;
         } catch (error) {
-          if (error.cause?.code !== 'ECONNREFUSED') throw error;
+          if (error.cause?.code !== 'ECONNREFUSED' && error.name !== 'TimeoutError') throw error;
         }
-        if (i === 59) throw new Error('Readiness timed out');
+        if (i === attempts-1) throw new Error('Readiness timed out');
         await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      if (aspire) {
+        const dashboard = await fetch('http://localhost:15886/', {
+          redirect:'manual', signal:AbortSignal.timeout(15000)
+        });
+        if (![200,302,303,307].includes(dashboard.status)) throw new Error('Aspire dashboard unavailable');
+        await dashboard.body?.cancel();
+        console.log('Local Aspire dashboard responded with HTTP ' + dashboard.status);
       }
       const csrf = await fetch(origin + '/api/v1/auth/csrf');
       if (!csrf.ok || !(await csrf.json()).token) throw new Error('Antiforgery failed');
       const me = await fetch(origin + '/api/v1/me');
       if (me.status !== 401) throw new Error('Unexpected anonymous access');
       const drops = await (await fetch(origin + '/api/v1/drops')).json();
-      if (drops.length !== 2 || worker.exitCode !== null) throw new Error('Drop setup failed');
+      if (drops.length !== 2 || (worker && worker.exitCode !== null)) throw new Error('Drop setup failed');
       const cookies = new Map();
       async function call(path, expected, method = 'GET', body, headers = {}) {
+        if (process.env.DROPLINE_SMOKE_TRACE)
+          headers.traceparent = '00-' + process.env.DROPLINE_SMOKE_TRACE + '-' + randomUUID().replaceAll('-','').slice(0,16) + '-01';
         if (method !== 'GET') headers['X-CSRF-TOKEN'] = (await call('/auth/csrf', 200)).token;
         headers.Cookie = [...cookies.values()].join('; ');
         if (body) headers['Content-Type'] = 'application/json';
         const response = await fetch(origin + '/api/v1' + path, {
-          method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(5000)
+          method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(aspire ? 30000 : 5000)
         });
         for (const item of response.headers.getSetCookie()) {
           cookies.set(item.split('=')[0], item.split(';')[0]);

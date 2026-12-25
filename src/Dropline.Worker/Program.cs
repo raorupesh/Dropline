@@ -2,6 +2,8 @@ using Dropline.Infrastructure;
 using Npgsql;
 using StackExchange.Redis;
 
+using var telemetry = Dropline.ServiceDefaults.CommerceTelemetry.Start("dropline-worker");
+
 var worker = Environment.GetEnvironmentVariable("ConnectionStrings__worker")
     ?? throw new InvalidOperationException("Worker connection required.");
 var redis = Environment.GetEnvironmentVariable("ConnectionStrings__queue")

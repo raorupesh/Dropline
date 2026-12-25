@@ -22,7 +22,7 @@ The [identity contract and ADRs 007–012](IDENTITY.md) define the browser secur
 
 The [account handlers](../src/Dropline.Api/AccountActions.cs) currently coordinate Identity and SQL through the same scoped Accounts context. Registration wraps both writes in one transaction. The [third migration](../src/Dropline.Infrastructure/Sql/003_identity.sql) adds the user, customer, session and audit tables plus an owner-filtered reservation function. Old test reservations have synthetic customer UUIDs, so no foreign key has been added from reservations to customers yet.
 
-The [disposable bootstrap](../tools/Dropline.Local/DisposableDatabase.cs) provisions identity and audit schemas owned by the migrator before applying all nine migrations. For an existing Sprint 1 database a database administrator must provision those schemas first. Do not run the disposable bootstrap against a populated installation. The launcher starts the migration process and the HTTP process separately, with only the restricted connection supplied to the latter.
+The [disposable bootstrap](../tools/Dropline.Local/DisposableDatabase.cs) provisions identity and audit schemas owned by the migrator before applying all ten migrations. For an existing Sprint 1 database a database administrator must provision those schemas first. Do not run the disposable bootstrap against a populated installation. The launcher starts the migration process and the HTTP process separately, with only the restricted connection supplied to the latter.
 
 ## Sprint 1 decisions
 
@@ -91,7 +91,7 @@ The proposed approval window lasts up to two minutes from request, bounded by sa
 
 ## Delivery and evidence
 
-Aspire orchestrates local services and OpenTelemetry traces. Use classic Kafka consumer groups. Terraform describes an optional Azure demo environment. Keep deployment and paid evaluations opt-in. CI runs domain tests, PostgreSQL and Redis Testcontainers races, payment crash tests, deterministic agent scenarios and a browser smoke test. Keep model evaluation results separate from enforcement tests.
+The optional Aspire launcher orchestrates the API and worker. The local delivery path uses PostgreSQL. Terraform checks the disposable Compose topology. Kafka and Azure remain future options. See [operations](OPERATIONS.md) for the configured workflow and its local equivalents.
 
 Run 1,000 distinct buyers against 10 units for 20 rounds with successful payments. Assert 10 paid, no duplicate customers, charges or fulfillment, and no remaining holds. Also race expiry against checkout, approval against revocation, two purchases against one budget, and repeated requests against recovery after capture. Inject Redis, Kafka and provider outages. Check counters against attempts after recovery. Measure queue fairness by admission rank separately from purchase conversion. Publish actual k6 results with hardware and errors. Never count unresolved payments as successful recovery.
 
@@ -118,3 +118,13 @@ Use local k6 for timed catalog requests and a bounded idempotency replay. The No
 ## ADR-037 · Inject failures at local process and transaction boundaries
 
 The disposable Redis helper exposes an interrupt callback bound to its own child. The launcher stops only its own API and worker. A temporary database lock delays delivery independently of payment settlement. This uses the existing PostgreSQL outbox and requires no external broker or application fault switches. See [recovery scope](RESILIENCE.md).
+
+## ADR-038 · Correlate durable order processing
+
+Migration 010 adds an optional W3C parent to orders. When an API span is recorded, Npgsql sends a transaction-local setting and the command as separate batch statements. The order default copies the creating span once. A replay returns the existing order without replacing its parent. Approved delegated orders inherit the context of the action that actually creates the order.
+
+A trigger makes the parent available within the worker statement before clearing the stored value on decline or fulfillment. The worker times the statement and attaches the resulting span after learning which row was selected. Settlement and delivery are siblings. Legacy and untraced rows can produce standalone worker spans. This keeps trace metadata out of the authorization and idempotency decisions.
+
+## ADR-039 · Verify locally, package without deploying
+
+The [workflow](../.github/workflows/verify.yml) validates the local dependency configuration, builds and tests with disposable services, then packages separate API and worker outputs. Only successful main pushes retain the package. Runtime configuration and deployment remain separate. The [operations guide](OPERATIONS.md) covers the local equivalents.

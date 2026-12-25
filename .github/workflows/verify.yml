@@ -1,0 +1,74 @@
+name: Verify Dropline
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      TF_IN_AUTOMATION: 'true'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: '1.17.3'
+          terraform_wrapper: false
+      - name: Validate local infrastructure
+        run: |
+          docker compose -f infra/compose.yaml config --no-interpolate --quiet
+          terraform -chdir=infra fmt -check
+          terraform -chdir=infra init -backend=false -input=false
+          terraform -chdir=infra validate
+          terraform -chdir=infra test
+      - name: Prepare isolated services
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y redis-server
+          npm ci --prefix tests/ReservationRace --no-fund
+          dotnet dev-certs https --export-path "$RUNNER_TEMP/dropline.pem" --format PEM
+          cat /etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/dropline.pem" > "$RUNNER_TEMP/dropline-ca.pem"
+          echo "SSL_CERT_FILE=$RUNNER_TEMP/dropline-ca.pem" >> "$GITHUB_ENV"
+          echo "NODE_EXTRA_CA_CERTS=$RUNNER_TEMP/dropline.pem" >> "$GITHUB_ENV"
+      - name: Build and test
+        run: |
+          dotnet build Dropline.sln -m:1 -warnaserror
+          dotnet run --project tests/Dropline.DomainChecks --no-build
+          dotnet test tests/Dropline.UnitTests --no-build
+          node load/verify.mjs
+          node tests/ReservationRace/dotnet.mjs
+          node tests/ReservationRace/run.mjs
+          node tools/trace-smoke.mjs
+      - name: Package API and worker
+        run: |
+          dotnet publish src/Dropline.Api -c Release --no-restore -o "$RUNNER_TEMP/package/api"
+          dotnet publish src/Dropline.Worker -c Release --no-restore -o "$RUNNER_TEMP/package/worker"
+          node tools/check-package.mjs "$RUNNER_TEMP/package"
+      - name: Retain verified package for one day
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dropline-${{ github.sha }}
+          path: ${{ runner.temp }}/package
+          if-no-files-found: error
+          retention-days: 1

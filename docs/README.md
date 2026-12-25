@@ -1,6 +1,8 @@
 # Dropline documentation
 
-**Sprint 11 · Draft for review · Local development only**
+**Sprint 12 · Draft for review · Local development only**
+
+See [local Aspire, tracing and CI](OPERATIONS.md).
 
 Start with [load measurements and reproduction steps](LOADTEST.md), [failure recovery](RESILIENCE.md) and the [benchmark diagrams](DIAGRAMS.md).
 

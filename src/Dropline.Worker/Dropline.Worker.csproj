@@ -8,5 +8,6 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../Dropline.Infrastructure/Dropline.Infrastructure.csproj" />
+    <ProjectReference Include="../Dropline.ServiceDefaults/Dropline.ServiceDefaults.csproj" />
   </ItemGroup>
 </Project>

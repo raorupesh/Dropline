@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Dropline.Api/Dropline.Api.csproj" />
+    <ProjectReference Include="../Dropline.Worker/Dropline.Worker.csproj" />
     <PackageReference Include="Aspire.Hosting.AppHost" Version="13.6.5" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>

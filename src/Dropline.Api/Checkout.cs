@@ -26,7 +26,7 @@ internal static class Checkout
         cmd.Parameters.AddWithValue(key);
         cmd.Parameters.AddWithValue(body.ReservationId);
         cmd.Parameters.AddWithValue(body.PaymentMethod);
-        return await cmd.ExecuteScalarAsync() switch
+        return await cmd.ExecuteOrderCommand(db,h.RequestAborted) switch
         {
             "missing" => Results.NotFound(),
             "conflict" => Results.UnprocessableEntity(),

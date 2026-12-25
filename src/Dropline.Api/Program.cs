@@ -21,6 +21,7 @@ builder.Services.AddHealthChecks().AddCheck<ReservationReadiness>("reservations"
     timeout: TimeSpan.FromSeconds(4));
 
 var app = builder.Build();
+using var telemetry = CommerceTelemetry.Start("dropline-api");
 app.MapCustomerSecurity();
 app.MapSales();
 app.MapCheckout();

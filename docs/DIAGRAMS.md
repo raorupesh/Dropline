@@ -405,3 +405,46 @@ xychart-beta
     y-axis "Milliseconds" 0 --> 32
     bar [1.97, 2.63, 6.81, 4.52, 29.61, 5.38]
 ```
+
+## Sprint 12 checkout trace
+
+```mermaid
+sequenceDiagram
+    participant C as Synthetic shopper
+    participant A as API
+    participant D as PostgreSQL
+    participant W as Worker
+    participant T as Loopback OTLP receiver
+    C->>A: Queue, reserve and checkout with shared test trace ID
+    A->>D: Set transaction-local parent and create order
+    A-->>C: Accepted
+    A->>T: Export route spans and request duration
+    W->>D: Settle next order
+    D-->>W: Original checkout parent
+    W->>T: payment.settle under checkout
+    alt Paid
+        W->>D: Consume delivery and record fulfillment
+        D-->>W: Return parent and clear stored value
+        W->>T: delivery.consume under checkout
+    else Declined
+        Note over D: Parent cleared during settlement
+    end
+    W->>T: Processed work counter
+```
+
+## Sprint 12 delivery workflow
+
+```mermaid
+flowchart TD
+    E[Public repository PR, main push or manual run] --> V[Check Compose and Terraform]
+    V --> B[Build with warnings as errors]
+    B --> I[Domain, unit, integration and race checks]
+    I --> O[Trace smoke test and saved benchmark verification]
+    O --> P[Publish API and worker locally on runner]
+    P --> C[Check package layout]
+    C --> M{Main push?}
+    M -->|Yes| R[Retain artifact for one day]
+    M -->|No| S[Finish without upload]
+```
+
+The [operations guide](OPERATIONS.md) describes the distinction between the Aspire dashboard and the standalone test receiver.

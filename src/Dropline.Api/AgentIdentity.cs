@@ -34,7 +34,7 @@ internal static partial class AgentIdentity
         var db = h.RequestServices.GetRequiredService<NpgsqlDataSource>();
         await using var cmd = db.CreateCommand(sql);
         foreach (var value in values) cmd.Parameters.AddWithValue(value);
-        return await cmd.ExecuteScalarAsync(h.RequestAborted);
+        return await cmd.ExecuteOrderCommand(db,h.RequestAborted);
     }
 
     private static async Task<IResult> Register(HttpContext h, Registration body)
