@@ -91,3 +91,10 @@ These screens and API responses are proposed. The current SQL function returns a
 - Concurrent operations must respect the cumulative cap, approval threshold and retry identity.
 - Agent responses must emit a route-template and status event. Application logs must exclude the supplied credentials.
 - The [evaluation report](EVALUATION.md) must include the model identity, synthetic examples, counts, failure cases and limits.
+
+## Sprint 11 acceptance evidence
+
+- Record catalog latency percentiles, request counts, errors and dropped iterations separately from new order counts.
+- Verify shopper and delegated checkout against inventory, payment captures, spending limits and fulfillment. Replays must return the same order.
+- Verify the admission order when demand exceeds stock and reject new reservations during Redis loss.
+- Account for all processing orders after interruption and drain outstanding delivery work. See the [load](LOADTEST.md) and [recovery](RESILIENCE.md) reports.

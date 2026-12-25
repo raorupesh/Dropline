@@ -1,6 +1,8 @@
 # Dropline documentation
 
-**Sprint 10 · Draft for review · Local development only**
+**Sprint 11 · Draft for review · Local development only**
+
+Start with [load measurements and reproduction steps](LOADTEST.md), [failure recovery](RESILIENCE.md) and the [benchmark diagrams](DIAGRAMS.md).
 
 Review the [agent threat model](THREAT_MODEL.md), [Ollama evaluation results](EVALUATION.md) and [security workflows](DIAGRAMS.md).
 

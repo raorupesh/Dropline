@@ -92,3 +92,7 @@ The [preview path](LOCAL-AI.md) accepts one literal search term. The model has n
 ## Sprint 10 agent controls
 
 See the [threat model and 16-case acceptance matrix](THREAT_MODEL.md) for trust boundaries, observable decisions and log coverage. The [local evaluation](EVALUATION.md) records search-term accuracy separately from authorization. Do not treat successful text extraction as proof of safe purchases.
+
+## Sprint 11 local benchmark boundaries
+
+The [launcher](../load/run.mjs) uses synthetic identities, loopback HTTPS and temporary database credentials. The replay subprocess receives a short-lived test session through its process environment. A local process with sufficient access could read it. Run on a trusted test host. Keep TLS checks enabled and never use production data. The published aggregate JSON excludes cookies, mandates, session and customer IDs, machine names and raw logs. k6 usage reporting is disabled for the runs.

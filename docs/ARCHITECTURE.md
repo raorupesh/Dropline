@@ -110,3 +110,11 @@ Run the [local evaluation](EVALUATION.md) as a console project sharing the produ
 ## ADR-035 · Observe decisions without logging credentials
 
 Register the agent response callback after routing and before rate limiting. The audit event contains the matched route template and status. It excludes the raw request path, query, headers and payload. This records early refusals even when no trusted mandate ID is available. The existing database event stream remains the source for attributable policy decisions.
+
+## ADR-036 · Measure read traffic separately from order completion
+
+Use local k6 for timed catalog requests and a bounded idempotency replay. The Node harness owns synthetic accounts, session cookies and disposable services. The console clients exercise MCP over stdio. Record purchase batch time through settlement and fulfillment. Compare the ledger with inventory and simulated payment records before reporting success. See [measurements](LOADTEST.md).
+
+## ADR-037 · Inject failures at local process and transaction boundaries
+
+The disposable Redis helper exposes an interrupt callback bound to its own child. The launcher stops only its own API and worker. A temporary database lock delays delivery independently of payment settlement. This uses the existing PostgreSQL outbox and requires no external broker or application fault switches. See [recovery scope](RESILIENCE.md).

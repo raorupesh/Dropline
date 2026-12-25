@@ -336,3 +336,72 @@ sequenceDiagram
     Owner->>API: Read pending decision
     Note over API,DB: Only one order exists before review
 ```
+
+## Sprint 11 workload boundaries
+
+```mermaid
+flowchart LR
+    K[k6 OSS] -->|2400 reads in 60 seconds| API[Loopback HTTPS API]
+    K -->|50 retries of one checkout| API
+    N[Node shopper clients] -->|Cookies and CSRF| API
+    C[3 console agents] -->|stdio| M[3 MCP servers]
+    M -->|Signed permissions| API
+    API --> Q[Redis queue]
+    API --> DB[(Disposable PostgreSQL)]
+    W[Worker] --> Q
+    W --> DB
+    DB --> V[Check orders, captures, fulfillment and stock]
+    V --> J[Aggregate JSON results]
+    K --> J
+```
+
+The [measurements](LOADTEST.md) distinguish catalog reads, retries and complete purchases. Arrows summarize separate scenarios.
+
+## Sprint 11 controlled queue order
+
+```mermaid
+flowchart TB
+    Q[10 entrants, agents at ranks 2, 5 and 9]
+    Q --> A[Admit ranks 1 to 5]
+    Q --> B[Keep ranks 6 to 10 waiting]
+    A --> H[3 shopper purchases]
+    A --> G[2 delegated purchases]
+    B --> R[5 remaining positions, including agent 9]
+    H --> F[5 captures and 5 fulfillments]
+    G --> F
+```
+
+## Sprint 11 recovery after durable checkout
+
+```mermaid
+sequenceDiagram
+    participant H as Harness
+    participant A as API
+    participant W as Worker
+    participant D as PostgreSQL
+    H->>W: Stop after four holds
+    H->>A: Submit four checkouts
+    A->>D: Persist four processing orders
+    H->>A: Stop, wait three seconds and restart
+    H->>D: Lock local delivery table
+    H->>W: Restart worker
+    W->>D: Settle two successes and two declines
+    D-->>H: Two outbox entries awaiting handoff
+    H->>D: Release delivery lock
+    W->>D: Deliver and fulfill two orders
+    D-->>H: Two captures, two fulfillments, no held units
+```
+
+See [resilience drills](RESILIENCE.md) for the separate Redis outage and recovery check.
+
+## Sprint 11 catalog latency across two runs
+
+Milliseconds per HTTPS catalog request, using k6 request duration. The bars compare two separate 60-second ramps on the same development machine.
+
+```mermaid
+xychart-beta
+    title "Catalog request duration in milliseconds"
+    x-axis ["Run 1 median", "Run 2 median", "Run 1 p95", "Run 2 p95", "Run 1 p99", "Run 2 p99"]
+    y-axis "Milliseconds" 0 --> 32
+    bar [1.97, 2.63, 6.81, 4.52, 29.61, 5.38]
+```

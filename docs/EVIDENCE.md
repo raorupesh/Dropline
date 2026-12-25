@@ -173,3 +173,11 @@ The isolated solution built with zero warnings and errors. All 56 integration ca
 The [local Ollama evaluation](EVALUATION.md) produced 13 exact matches in 15 ordinary requests and 20 in 20 conflicting requests. The [recorded outcomes](../eval/results/20261224-204422.json) include both misses. No autonomous purchasing ability was given to the model.
 
 The HTTPS smoke run passed shopper fulfillment, delegated denial, approval, settlement and revocation. The workspace MCP configuration passed discovery, search and write denial. Live Ollama preview, owner review and automatic simulated settlement passed. All 20 database inventory race rounds passed separately.
+
+## Sprint 11 load and recovery checks
+
+The first 60-second HTTPS catalog ramp completed 2,400 reads with zero failures or dropped iterations. Ten shopper purchases and a separate batch of seven shoppers and three MCP agents each produced ten paid and fulfilled orders. Replaying one accepted checkout 50 times left the original batch at ten captures. A controlled ten-buyer queue admitted exactly ranks 1 through 5 for five available units.
+
+During the interruption drill four persisted orders recovered as two paid and two declined. Two outstanding outbox entries drained after a delivery lock was released. A Redis outage blocked a new reservation with 503 while checkout of an existing hold succeeded. Rejoining after a cold restart sold the remaining unit. Final inventory drift was zero.
+
+See the [workload profiles and raw metrics](LOADTEST.md), [failure boundaries](RESILIENCE.md) and [recovery sequence](DIAGRAMS.md). Run `node load/verify.mjs` to check the recorded aggregate files without starting any services.

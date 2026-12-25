@@ -4,6 +4,8 @@ Dropline is a flash-sale checkout project for shoppers and delegated buying agen
 
 ## Documentation
 
+See the [local k6 measurements](docs/LOADTEST.md) and [recovery drills](docs/RESILIENCE.md). The first 60-second run completed 2,400 catalog reads. Separate transaction tests checked duplicate settlement, queue order, worker recovery and Redis loss.
+
 The [agent security matrix](docs/THREAT_MODEL.md) covers 16 server checks. The [local Ollama evaluation](docs/EVALUATION.md) reports 33 exact product matches in 35 synthetic requests, including two ordinary search misses. These are separate measurements.
 
 Try [local AI previews and the read-only VS Code MCP server](docs/LOCAL-AI.md). After the setup below, run `node tools/dev.mjs --smoke --ollama` with Ollama running and `qwen2.5:0.5b` installed. The standard smoke run needs no model.

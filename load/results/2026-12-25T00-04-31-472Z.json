@@ -1,0 +1,34 @@
+{
+  "started": "2026-12-25T00:04:31.472Z",
+  "cpu": "Intel(R) Core(TM) i5-10210U CPU @ 1.60GHz",
+  "logical": 8,
+  "ramGiB": 7.83,
+  "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+  "rankCheck": {
+    "total": 5,
+    "held": 0,
+    "sold": 5,
+    "orders": 5,
+    "paid": 5,
+    "declined": 0,
+    "captures": 5,
+    "fulfilled": 5,
+    "unfinished": 0,
+    "delegated": 2,
+    "admitted": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "agentRanks": [
+      2,
+      5,
+      9
+    ],
+    "entrants": 10
+  },
+  "inventoryDrift": 0,
+  "finished": "2026-12-25T00:05:00.623Z"
+}

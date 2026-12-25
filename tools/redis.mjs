@@ -59,7 +59,11 @@ appendonly no
       if (failure) throw failure;
       if (child.exitCode !== null) throw new Error('Local Redis exited during startup');
       if (await ping(port, password)) {
-        return await run(`127.0.0.1:${port},password=${password},abortConnect=false,connectTimeout=1500,asyncTimeout=2500`);
+        const interrupt = async () => {
+          if (child.exitCode === null && child.signalCode === null) child.kill();
+          await done;
+        };
+        return await run(`127.0.0.1:${port},password=${password},abortConnect=false,connectTimeout=1500,asyncTimeout=2500`, interrupt);
       }
       await sleep(100);
     }
