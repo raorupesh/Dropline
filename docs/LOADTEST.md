@@ -4,7 +4,7 @@
 
 The question was whether local shopping and delegated checkout remain consistent under concurrent use. Catalog throughput and completed purchases use different workloads. The catalog run issued 2,400 reads in 60 seconds. The transaction runs used ten distinct synthetic customers. No run simulated 1,000 concurrent shoppers.
 
-Measured on Windows x64 using an Intel Core i5-10210U, eight logical processors, 7.83 GiB RAM, .NET 10 Debug binaries and k6 OSS 2.4.0. The database, Redis, API, worker and clients shared one machine. About 1.3 GiB was free at the initial check. To limit memory pressure the catalog ramp capped k6 at 20 virtual users. No external commerce service, cloud runner or model inference was used.
+Measured on Windows x64 using .NET 10 Debug binaries and k6 OSS 2.4.0. The database, Redis, API, worker and clients shared one machine. To limit memory pressure the catalog ramp capped k6 at 20 virtual users. No external commerce service, cloud runner or model inference was used.
 
 ## HTTPS measurements
 
@@ -59,4 +59,4 @@ node load/run.mjs --rank-only
 
 The first command runs the baseline, ramp, shopper and mixed batches, retries and [failure drills](RESILIENCE.md). To repeat only transactions and failures, use `node load/run.mjs --flows-only`. The second command uses a separate cluster for a controlled queue check. The recorded catalog and transaction measurements came from separate launches. The [k6 script](../load/traffic.js) is invoked by the [launcher](../load/run.mjs). Do not use real credentials. Only the launcher creates the temporary authenticated retry context.
 
-The launcher uses disposable loopback services and prepares accounts in two batches of five, restarting its own API between batches to keep the registration limit intact. Registration and login are excluded from timings. Each successful run writes a timestamped JSON file under `load/results/` with aggregate metrics. Report hardware and software versions with the results. Never publish process environments, session cookies or raw debug logs.
+The launcher uses disposable loopback services and prepares accounts in two batches of five, restarting its own API between batches to keep the registration limit intact. Registration and login are excluded from timings. Each successful run writes a timestamped JSON file under `load/results/` with aggregate metrics. Include software versions and the workload profile. Keep machine specifications in private notes. Never publish process environments, session cookies or raw debug logs.

@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { cpus, totalmem } from 'node:os';
 import assert from 'node:assert/strict';
 import { withDatabase } from '../tests/ReservationRace/database.mjs';
 import { withRedis } from '../tools/redis.mjs';
@@ -12,8 +11,7 @@ import { withRedis } from '../tools/redis.mjs';
 const { Client } = createRequire(new URL('../tests/ReservationRace/package.json', import.meta.url))('pg');
 const origin = 'https://localhost:7196';
 const k6 = process.env.K6_BIN || 'k6';
-const report = { started: new Date().toISOString(), cpu: cpus()[0].model, logical: cpus().length,
-  ramGiB: +(totalmem()/2**30).toFixed(2), k6: execFileSync(k6,['version'],{encoding:'utf8'}).trim() };
+const report = { started: new Date().toISOString(), k6: execFileSync(k6,['version'],{encoding:'utf8'}).trim() };
 const env = { ...process.env, Logging__LogLevel__Default: 'Error' };
 const started = Date.now();
 function record(label, data) {

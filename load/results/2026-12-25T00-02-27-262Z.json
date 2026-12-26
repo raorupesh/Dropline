@@ -1,8 +1,5 @@
 {
   "started": "2026-12-25T00:02:27.262Z",
-  "cpu": "Intel(R) Core(TM) i5-10210U CPU @ 1.60GHz",
-  "logical": 8,
-  "ramGiB": 7.83,
   "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
   "humans": {
     "total": 10,

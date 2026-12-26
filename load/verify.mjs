@@ -6,6 +6,8 @@ const dir = new URL('./results/',import.meta.url);
 const seen = new Set();
 for (const name of readdirSync(dir).filter(f=>f.endsWith('.json'))) {
   const run=JSON.parse(readFileSync(new URL(name,dir),'utf8'));
+  for (const field of ['cpu','logical','ramGiB','hostname','username','homeDir'])
+    assert.ok(!Object.hasOwn(run,field), 'Remove machine metadata from '+name+' ('+field+')');
   assert.ok(Date.parse(run.finished)>Date.parse(run.started));
   for (const key of ['baseline','catalog','retries']) {
     const sample=run[key];

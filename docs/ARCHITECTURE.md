@@ -93,7 +93,7 @@ The proposed approval window lasts up to two minutes from request, bounded by sa
 
 The optional Aspire launcher orchestrates the API and worker. The local delivery path uses PostgreSQL. Terraform checks the disposable Compose topology. Kafka and Azure remain future options. See [operations](OPERATIONS.md) for the configured workflow and its local equivalents.
 
-Run 1,000 distinct buyers against 10 units for 20 rounds with successful payments. Assert 10 paid, no duplicate customers, charges or fulfillment, and no remaining holds. Also race expiry against checkout, approval against revocation, two purchases against one budget, and repeated requests against recovery after capture. Inject Redis, Kafka and provider outages. Check counters against attempts after recovery. Measure queue fairness by admission rank separately from purchase conversion. Publish actual k6 results with hardware and errors. Never count unresolved payments as successful recovery.
+Run 1,000 distinct buyers against 10 units for 20 rounds with successful payments. Assert 10 paid, no duplicate customers, charges or fulfillment, and no remaining holds. Also race expiry against checkout, approval against revocation, two purchases against one budget, and repeated requests against recovery after capture. Inject Redis, Kafka and provider outages. Check counters against attempts after recovery. Measure queue fairness by admission rank separately from purchase conversion. Publish actual k6 results with workload parameters and errors. Keep hardware details private. Never count unresolved payments as successful recovery.
 
 ## Sprint 8 local agent
 

@@ -30,7 +30,7 @@ The [workflow](../.github/workflows/verify.yml) runs on pull requests, pushes to
 
 The job checks Compose and Terraform, restores locked Node packages, builds .NET with warnings as errors, runs domain, unit, integration, inventory race and trace checks, and verifies saved load results. Hosted runners need no Ollama installation. A fresh runner generates a development certificate and adds its public part to the job's local trust bundle.
 
-The release step publishes framework-dependent API and worker directories. A [package check](../tools/check-package.mjs) verifies entry points, runtime manifests and a denylist of private files. Only a successful main push uploads the two directories for one day. The bundle requires the matching .NET runtime, migrated database, Redis and separate runtime configuration. No database secrets or migration account should be packaged. This check is not a comprehensive secret scanner. No release tag or live environment is created.
+The release step publishes framework-dependent API and worker directories. A [package check](../tools/check-package.mjs) verifies entry points, runtime manifests and a denylist of private files. Artifact uploads are off by default. Set the repository variable `DROPLINE_UPLOAD_PACKAGE` to `true` to retain the two directories for one day after a successful main push. The bundle requires the matching .NET runtime, migrated database, Redis and separate runtime configuration. No database secrets or migration account should be packaged. This check is not a comprehensive secret scanner. No release tag or live environment is created.
 
 To reproduce packaging, use an empty output directory under the ignored local workspace.
 

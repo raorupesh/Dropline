@@ -127,7 +127,7 @@ The Node harness starts an isolated PostgreSQL 18 instance, applies the migratio
 
 Use the [local commands](../README.md) with a disposable workspace. The recorded environment used Windows, .NET SDK 10.0.405 and Node.js 23.11.0. These are observations, not a supported-version matrix. A solution build alone executes none of the checks.
 
-Record the commit, clean or dirty workspace, OS and hardware, runtime versions, database settings, command, run time, exit code, assertion counts and cleanup status. Retain redacted logs with a run identifier. Record failed attempts and changes made before a rerun. Do not publish secrets or absolute user paths.
+Keep machine specifications in private notes. Record the commit, clean or dirty workspace, runtime versions, database settings, command, run time, exit code, assertion counts and cleanup status. Retain redacted logs with a run identifier. Record failed attempts and changes made before a rerun. Do not publish secrets or absolute user paths.
 
 ## Outstanding verification
 

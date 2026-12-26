@@ -442,7 +442,7 @@ flowchart TD
     I --> O[Trace smoke test and saved benchmark verification]
     O --> P[Publish API and worker locally on runner]
     P --> C[Check package layout]
-    C --> M{Main push?}
+    C --> M{Main push and artifact uploads enabled?}
     M -->|Yes| R[Retain artifact for one day]
     M -->|No| S[Finish without upload]
 ```
