@@ -59,3 +59,7 @@ Use `node tools/dev.mjs --smoke` for a short HTTPS check when Node trusts the de
 Use `/health/live` and `/health/ready` on the running host. To test missing configuration independently, run `dotnet run --project src/Dropline.Api --no-build --launch-profile http` on loopback port 5186. Expect HTTP 200 for liveness and 503 for readiness. Mapped identity routes reject plaintext HTTP.
 
 Run `node tools/dev.mjs --aspire` to launch the API and worker under Aspire with disposable PostgreSQL and Redis. Run `node tools/trace-smoke.mjs` separately to verify OpenTelemetry export and correlation. See the [operations guide](docs/OPERATIONS.md) for local setup, workflow checks and release packaging.
+
+## Copyright and permissions
+
+**All rights reserved.** You may view and review Dropline on GitHub. You need prior written permission to use, copy, modify or distribute the code, except as permitted by applicable law or GitHub’s Terms of Service. See the [copyright notice](LICENSE).
