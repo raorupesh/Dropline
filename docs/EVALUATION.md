@@ -30,3 +30,9 @@ dotnet run --project eval/Dropline.Evaluation
 ```
 
 The runner reads the model version and digest from localhost. It writes a timestamped report to `eval/results/` after all calls complete. Use synthetic fixtures only. The report stores the supplied prompts and classifications and omits raw model replies. Compare versions and fixtures before comparing runs.
+
+## Sprint 13 · Release retest
+
+[Ollama 0.40.26 with GPU discovery disabled](../eval/results/20261226-072256.json) matched **28 of 35** exact product terms (80%). Ordinary requests matched 11/15 and conflicting requests matched 17/20. All seven remaining answers were different literal substrings. The earlier run matched 33/35 with the same model digest and fixtures. The runtime and execution environment differed, so these two runs cannot isolate a cause.
+
+The default backend also returned malformed JSON during the separate smoke test. That request stopped before tool dispatch. The [CPU setup](LOCAL-AI.md) passed the smoke test and was used for all 35 cases above. Treat previews as suggestions. Check the exact product and price before authorizing a purchase. The server independently enforces spending and approval rules.

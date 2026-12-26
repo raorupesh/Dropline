@@ -189,3 +189,17 @@ A separate local source snapshot built with warnings treated as errors. The inte
 The Aspire launcher reached the local dashboard sign-in redirect (HTTP 302) and completed shopper fulfillment, MCP search and write denial, owner approval and automatic settlement. The automated export assertions used the independent in-memory receiver. No claim is made about visual inspection of a signed-in dashboard.
 
 The local Release publish and [package checks](../tools/check-package.mjs) passed for the API and worker. Actionlint checked the workflow. Compose configuration validation and Terraform formatting, initialization, validation and one plan test passed. Docker Engine was unavailable and WSL was absent. No containers were started. No GitHub-hosted job, artifact upload, cloud deployment or Terraform apply was performed. See [operations](OPERATIONS.md) for reproduction.
+
+## Sprint 13 · Local release candidate
+
+The solution built with warnings treated as errors and reported zero warnings. All nine domain checks, eight unit tests and 59 integration tests passed with no skips. The integration total includes the 16 delegated shopping security cases. The database race passed all 20 rounds.
+
+Chrome 159 completed the [shopper regression](../tests/Browser/run.mjs). The browser discarded a 202 reply, reused the same checkout key and observed fulfillment. The sold-out test used a simulated catalog response. Axe reported zero violations in seven states across the catalog, instructions, mobile catalog, account dialog, expanded agent panels, active hold and fulfilled order. These automated checks cover selected WCAG A and AA rules. Screen reader and cross-browser testing remain open.
+
+The trace smoke run verified VS Code MCP discovery, search and write denial, approval, automatic settlement, revocation, checkout correlation through delivery and both metrics. The live k6 run completed 2,399 catalog reads in 60 seconds with zero errors or dropped iterations and a 2.94 ms p95. Fifty replays left ten captures and ten fulfilled orders. Four orders recovered after restart, two paid and two declined. Redis loss blocked new reservations with 503. The separate rank run admitted positions one through five. Both runs finished with zero inventory drift. Reports were redirected to the ignored local folder to preserve the Sprint 11 evidence. These figures describe one local run.
+
+Actionlint, Compose configuration, Terraform formatting, validation and one plan test passed. The ten stored measurement groups validated. The [release package](RELEASE.md) passed its layout check. The live tests used Debug binaries. No container deployment or hosted workflow was involved.
+
+The optional Ollama preview initially lacked a running server. After startup, the default backend produced malformed output. The [CPU fallback](LOCAL-AI.md) passed the same preview, editor checks and both MCP settlement paths. The client continued to reject invalid output.
+
+Aspire returned HTTP 302 for the dashboard and passed the editor, MCP and HTTPS smoke checks. The separate CPU evaluation matched 28 of 35 terms. See [AI results](EVALUATION.md).

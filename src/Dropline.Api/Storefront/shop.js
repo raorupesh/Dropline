@@ -1,7 +1,8 @@
 'use strict';
 const $ = selector => document.querySelector(selector);
-const dialog = $('dialog');
-const form = $('dialog form');
+const dialog = $('#access');
+const form = $('#access form');
+$('#guide').onclick = () => $('#instructions').showModal();
 const notice = $('#notice');
 const account = $('#account');
 let shopper;
@@ -77,9 +78,13 @@ function release(drop, hold) {
   const money = new Intl.NumberFormat(undefined, { style: 'currency', currency: drop.currency });
   find('h2').textContent = drop.name;
   find('small').textContent = drop.sku;
+  if (drop.sku === 'TIDE-02') {
+    article.classList.add('tide');
+    find('img').src = '/low.svg';
+  }
   find('.desc').textContent = drop.description;
   find('.row strong').textContent = money.format(drop.priceCents / 100);
-  let deadline, stream, timer, busy = false;
+  let deadline, stream, timer, busy = false, held = false;
 
   function show(message, ...options) {
     const restore = actions.contains(document.activeElement) || document.activeElement === status;
@@ -109,20 +114,26 @@ function release(drop, hold) {
     const upcoming = Date.parse(drop.opensAt) > now;
     const end = Date.parse(deadline || (upcoming ? drop.opensAt : drop.closesAt));
     const left = Math.max(0, Math.ceil((end - now) / 1000));
-    find('b').textContent = left === 0 && !deadline ? 'Closed' : upcoming ? 'Upcoming' : 'Live';
+    const badge = deadline ? (left ? (held ? 'Reserved' : 'Your turn') : 'Expired') :
+      !left ? 'Closed' : upcoming ? 'Upcoming' : 'Live';
+    if (find('b').textContent !== badge) find('b').textContent = badge;
+    article.classList.toggle('live',badge === 'Live');
     clock.textContent = (deadline ? 'Time remaining' : upcoming ? 'Opens in' : 'Closes in') +
       ' · ' + Math.floor(left / 60) + 'm ' + String(left % 60).padStart(2,'0') + 's';
-    if (!left && !busy) {
+    if (!left) {
       clearInterval(timer);
       stream?.close();
       show(deadline ? 'Time expired. Check your latest status.' : 'This release has closed.', refresh);
     }
+    return left > 0;
   }
   const refresh = ['Refresh', () => location.reload()];
-  function finish(message) {
+  function finish(message, badge = message) {
     clearInterval(timer);
     stream?.close();
     clock.textContent = '';
+    find('b').textContent = badge;
+    article.classList.remove('live');
     show(message);
   }
 
@@ -131,7 +142,7 @@ function release(drop, hold) {
       stream?.close();
       stream = null;
       deadline = place.expiresAt;
-      tick();
+      if (!tick()) return;
       const key = crypto.randomUUID();
       let token;
       show('Your turn. Reserve before admission expires.', ['Reserve one pair', async () => {
@@ -140,7 +151,8 @@ function release(drop, hold) {
       }]);
     } else if (place.state === 'waiting') {
       if (!stream) show('Waiting for admission.');
-      position.textContent = 'Queue position ' + place.position;
+      const rank = 'Queue position ' + place.position;
+      if (position.textContent !== rank) position.textContent = rank;
       if (!stream) {
         stream = new EventSource('/api/v1' + path + '/queue/stream');
         const update = event => queue(JSON.parse(event.data));
@@ -162,8 +174,11 @@ function release(drop, hold) {
   async function track(id) {
     try {
       const order = await api('/me/orders/' + id);
-      if (order.fulfilled) return finish('Demo order fulfilled. No payment was taken.');
-      if (order.status === 'declined') return show('Payment declined. Your pair was released.', refresh);
+      if (order.fulfilled) return finish('Demo order fulfilled. No payment was taken.', 'Fulfilled');
+      if (order.status === 'declined') {
+        finish('Payment declined. Your pair was released.', 'Released');
+        return show(status.textContent, refresh);
+      }
       const message = order.status === 'paid' ? 'Payment simulated. Preparing order…' : 'Processing demo order…';
       if (status.textContent !== message) show(message);
       setTimeout(() => track(id), 2000);
@@ -171,18 +186,24 @@ function release(drop, hold) {
   }
 
   function reserved(item) {
+    held = true;
     deadline = item.expiresAt;
-    tick();
+    if (!tick()) return;
+    clearInterval(timer);
+    timer = setInterval(tick, 1000);
     const key = crypto.randomUUID();
     const checkout = ['Simulate checkout', async () => {
       clearInterval(timer);
       clock.textContent = '';
+      find('b').textContent = 'Processing';
       show('Confirming your order…');
       try {
         const order = await api('/checkout', 'POST',
           { reservationId: item.id, paymentMethod: 'demo_success' }, key);
         await track(order.id);
       } catch (error) {
+        if (!tick()) return;
+        timer = setInterval(tick, 1000);
         show(explain(error), checkout, refresh);
       }
     }];
@@ -190,6 +211,7 @@ function release(drop, hold) {
       money.format(item.priceCents / 100), checkout, ['Cancel hold', async () => {
         await api('/me/reservations/' + item.id, 'DELETE');
         deadline = null;
+        held = false;
         show('Hold cancelled. Your pair was released.', join);
         tick();
       }]);
@@ -199,14 +221,15 @@ function release(drop, hold) {
   timer = setInterval(tick, 1000);
   tick();
   if (hold?.state === 'held') return reserved(hold);
-  if (hold?.state === 'paid') return finish('Paid · Demo purchase recorded');
+  if (hold?.state === 'paid') return finish('Paid · Demo purchase recorded', 'Paid');
   if (hold?.state === 'paying') {
-    finish('Pending approval or payment. Check Spending permissions and approvals for agent requests.');
+    finish('Pending approval or payment. Check Spending permissions and approvals for agent requests.', 'Pending');
     return show(status.textContent, refresh);
   }
   if (drop.state === 'closed' || drop.soldOut) return finish(drop.soldOut ? 'Sold out' : 'Closed');
   if (Date.parse(drop.opensAt) > Date.now() + 300000) return show('Queue opens five minutes before release.', refresh);
-  show(drop.available + ' pairs available', shopper ? join : ['Sign in to join', () => dialog.showModal()]);
+  show(drop.available + (drop.available === 1 ? ' pair available' : ' pairs available'),
+    shopper ? join : ['Sign in to join', () => dialog.showModal()]);
 }
 
 async function start() {

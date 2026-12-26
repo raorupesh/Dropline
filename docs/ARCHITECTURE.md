@@ -128,3 +128,7 @@ A trigger makes the parent available within the worker statement before clearing
 ## ADR-039 · Verify locally, package without deploying
 
 The [workflow](../.github/workflows/verify.yml) validates the local dependency configuration, builds and tests with disposable services, then packages separate API and worker outputs. Only successful main pushes retain the package. Runtime configuration and deployment remain separate. The [operations guide](OPERATIONS.md) covers the local equivalents.
+
+## ADR-040 · Verify checkout recovery in a real browser
+
+Keep the storefront embedded in the API and install Playwright Core and axe only in the test folder. Exercise a trusted HTTPS origin with disposable services. Drop the first successful checkout response in the test browser, then compare the retry key and wait for worker fulfillment. This checks what a shopper sees when a server accepts a request but its response never arrives. The separate database tests cover duplicate settlement.

@@ -7,7 +7,8 @@ import { withRedis } from './redis.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const origin = 'https://localhost:7186';
-const smoke = process.argv.includes('--smoke');
+const browserTest = process.argv.includes('--browser');
+const smoke = process.argv.includes('--smoke') || browserTest;
 const aspire = process.argv.includes('--aspire');
 
 await withRedis(queue => withDatabase(async ({ port, password }) => {
@@ -86,6 +87,11 @@ await withRedis(queue => withDatabase(async ({ port, password }) => {
       if (me.status !== 401) throw new Error('Unexpected anonymous access');
       const drops = await (await fetch(origin + '/api/v1/drops')).json();
       if (drops.length !== 2 || (worker && worker.exitCode !== null)) throw new Error('Drop setup failed');
+      if (browserTest) {
+        const { testStorefront } = await import('../tests/Browser/run.mjs');
+        await testStorefront(origin);
+        return;
+      }
       const cookies = new Map();
       async function call(path, expected, method = 'GET', body, headers = {}) {
         if (process.env.DROPLINE_SMOKE_TRACE)

@@ -13,7 +13,7 @@ The seeded releases end after approximately 17 and 30 minutes. If the catalog sa
 
 ## ADR-024 · Same-origin browser client
 
-Serve four embedded assets over HTTPS from the existing API. This avoids a second development server, cross-origin session configuration and additional frontend packages. Asset changes require a rebuild. The current implementation uses browser APIs directly. Reconsider the proposed React client when navigation and shared component state grow.
+Serve six embedded assets over HTTPS from the existing API. This avoids a second development server, cross-origin session configuration and additional frontend packages. Asset changes require a rebuild. The current implementation uses browser APIs directly. Reconsider the proposed React client when navigation and shared component state grow.
 
 The browser uses textContent for catalog fields, session cookies for identity and a fresh antiforgery token for writes. Admission credentials and retry keys stay in memory. Reloading loses those keys. The page restores active holds and payment state from the owner-only reservation endpoint. It cannot recover a fulfillment receipt from a fresh page. No payment details are collected.
 
@@ -44,3 +44,7 @@ The countdown uses a timer role. Numeric queue positions stay outside the live s
 ## Verification
 
 The [asset tests](../tests/Dropline.IntegrationTests/StorefrontTests.cs) check HTTPS, content types and framing policy. For manual accessibility review, navigate by keyboard, close the account dialog with Escape, check focus at narrow widths and verify queue changes are announced without the countdown being read every second. The two demo releases use the same original shoe illustration with different color treatments.
+
+## Keyboard and recovery checks
+
+Press Tab and Enter to skip to releases. Open **How it works**, then press Escape to return focus to its button. Ridge Runner and Tide Low have different silhouettes and text labels. A sold-out release has no purchase action. If checkout loses its response, check the timer and retry in the same tab. The [browser suite](RELEASE.md) exercises this sequence with synthetic data.

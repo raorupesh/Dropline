@@ -1,18 +1,26 @@
 # Dropline
 
-Dropline is a flash-sale checkout project for shoppers and delegated buying agents. The local HTTPS API supports customer accounts, revocable sessions and owner-only reservation reads. Shoppers can browse drops, join a waiting room, follow live updates, reserve one unit and cancel a hold. See [Sprint 3 workflows](docs/FLASH-DIAGRAMS.md). [Checkout and fulfillment](docs/CHECKOUT.md) use simulated payment decisions and a local PostgreSQL delivery queue. Agents can make [delegated demo purchases](docs/MANDATES.md) within owner-approved spending limits. A [local MCP client](docs/MCP.md) exercises the same queue and spending rules. External payments and Kafka remain future work.
+A flash-sale storefront built with .NET 10, PostgreSQL and Redis. Join a release, reserve a pair and follow a simulated order through fulfillment. Delegate a purchase to an agent with a spending limit, require owner approval or revoke access. The server enforces these rules even when a local model suggests a product.
+
+![Dropline storefront showing the live Ridge Runner and upcoming Tide Low](docs/assets/storefront.png)
+
+[Run the shopper demo](docs/STOREFRONT.md) · [Review the release candidate](docs/RELEASE.md) · [Explore the architecture](docs/ARCHITECTURE.md)
+
+Everything runs locally with synthetic accounts. Payments and shipping are simulated. No cloud account or model subscription is required.
 
 ## Documentation
 
 See the [local k6 measurements](docs/LOADTEST.md) and [recovery drills](docs/RESILIENCE.md). The first 60-second run completed 2,400 catalog reads. Separate transaction tests checked duplicate settlement, queue order, worker recovery and Redis loss.
 
-The [agent security matrix](docs/THREAT_MODEL.md) covers 16 server checks. The [local Ollama evaluation](docs/EVALUATION.md) reports 33 exact product matches in 35 synthetic requests, including two ordinary search misses. These are separate measurements.
+The [agent security matrix](docs/THREAT_MODEL.md) covers 16 server checks. The latest [local Ollama evaluation](docs/EVALUATION.md) matched 28 of 35 synthetic requests on CPU, down from 33 of 35 previously. Review the product and price before acting on a preview.
 
-Try [local AI previews and the read-only VS Code MCP server](docs/LOCAL-AI.md). After the setup below, run `node tools/dev.mjs --smoke --ollama` with Ollama running and `qwen2.5:0.5b` installed. The standard smoke run needs no model.
+Try [local AI previews and the read-only VS Code MCP server](docs/LOCAL-AI.md). After the setup below, run `node tools/dev.mjs --smoke --ollama` with [Ollama running locally](docs/LOCAL-AI.md) and `qwen2.5:0.5b` installed. The standard smoke run needs no model.
 
-Start with the [documentation index](docs/README.md) for business requirements, user stories and the delivery process. The [diagrams](docs/DIAGRAMS.md) distinguish the current reservation engine from the proposed checkout service. See the [security review](docs/SECURITY.md) for open risks and the [verification record](docs/EVIDENCE.md) for measured results.
+Start with the [documentation index](docs/README.md) for business requirements, user stories and the delivery process. The [diagrams](docs/DIAGRAMS.md) follow reservations, checkout and worker delivery. See the [security review](docs/SECURITY.md) for open risks and the [verification record](docs/EVIDENCE.md) for measured results.
 
 ## Run locally
+
+After the checks below, verify your local HTTPS certificate with `dotnet dev-certs https --check --trust`, run `node tools/dev.mjs` and visit [the storefront](https://localhost:7186/). Stopping the launcher clears the demo database.
 
 Use the .NET 10 SDK and Node.js with npm. The integration suite and demo also require Redis. On Windows x64, run `./tools/install-redis.ps1` once for the checksum-pinned community build in the ignored `.local` directory. Alternatively, provide `redis-server` on PATH or set `DROPLINE_REDIS_EXECUTABLE` to a local executable. No WSL or service installation is required. From the repository root in PowerShell run
 

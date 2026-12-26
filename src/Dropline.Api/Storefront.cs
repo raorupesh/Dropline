@@ -7,6 +7,7 @@ internal static class Storefront
         Asset("/shop.js", "shop.js", "text/javascript");
         Asset("/mandates.js", "mandates.js", "text/javascript");
         Asset("/runner.svg", "runner.svg", "image/svg+xml");
+        Asset("/low.svg", "low.svg", "image/svg+xml");
 
         void Asset(string path, string file, string type)
         {

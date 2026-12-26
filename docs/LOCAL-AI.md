@@ -43,3 +43,21 @@ Accept one nonempty query of at most 100 characters copied from the request, ign
 Bind one configured tool instance per process. The server rejects write calls before contacting the API unless launched with the single purchase flag. Credentials still carry the mandate's authority outside this process. Use a trusted host, short-lived permissions and owner review for sensitive actions. The API rechecks the mandate on every delegated step.
 
 See the [architecture and sequence diagrams](DIAGRAMS.md) and [verification record](EVIDENCE.md).
+
+## Sprint 13 · Troubleshooting a rejected preview
+
+A local Qwen preview returned truncated, repetitive JSON on the default backend during release verification. The client stopped before dispatching a purchase. The same prompt passed after starting Ollama with GPU discovery disabled. Backend differences can affect results. Keep the validation checks and use a separate PowerShell window for this optional local fallback.
+
+If you already run Ollama, close your own local instance before starting the temporary server so the loopback port is free. These variables apply to this shell and its children.
+
+```powershell
+$env:OLLAMA_HOST = '127.0.0.1:11434'
+$env:OLLAMA_NO_CLOUD = '1'
+$env:CUDA_VISIBLE_DEVICES = '-1'
+$env:ROCR_VISIBLE_DEVICES = '-1'
+$env:GGML_VK_VISIBLE_DEVICES = '-1'
+$env:OLLAMA_VULKAN = '0'
+ollama serve
+```
+
+Run the preview smoke command in the project terminal. Stop this temporary server with Ctrl+C and close its window when finished. A successful smoke run checks one request. See the [evaluation](EVALUATION.md) for broader coverage.

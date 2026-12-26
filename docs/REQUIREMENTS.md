@@ -104,3 +104,10 @@ These screens and API responses are proposed. The current SQL function returns a
 - Replaying checkout must preserve the original parent span. Declined and fulfilled orders must clear it.
 - Verify a shared synthetic trace for queue, reservation and checkout, both correlated worker operations and both metric names.
 - Verify the release layout and infrastructure contracts without publishing or provisioning cloud services. See [operations](OPERATIONS.md).
+
+## Sprint 13 acceptance evidence
+
+- Reach releases from the keyboard, close help with Escape and return focus to the help button.
+- Show distinct release states without relying on color. Hide the purchase action for sold-out inventory.
+- Restore an active hold after reload and preserve the retry key after a lost checkout response within the same page.
+- Validate the API and worker bundle separately from the [local regression results](EVIDENCE.md).

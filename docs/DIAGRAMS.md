@@ -448,3 +448,24 @@ flowchart TD
 ```
 
 The [operations guide](OPERATIONS.md) describes the distinction between the Aspire dashboard and the standalone test receiver.
+
+## Sprint 13 · Interrupted checkout
+
+```mermaid
+sequenceDiagram
+    participant S as Shopper
+    participant B as Browser
+    participant A as Checkout API
+    participant W as Worker
+    S->>B: Simulate checkout
+    B->>A: Submit hold and request key
+    A--xB: Accepted response lost
+    B-->>S: Show interruption and remaining time
+    S->>B: Retry in same tab
+    B->>A: Reuse original key
+    A-->>B: Return accepted order
+    W->>W: Process durable order
+    B->>A: Read order status
+    A-->>B: Fulfilled
+    B-->>S: Show demo confirmation
+```

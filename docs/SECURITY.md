@@ -100,3 +100,9 @@ The [launcher](../load/run.mjs) uses synthetic identities, loopback HTTPS and te
 ## Sprint 12 telemetry and delivery
 
 Treat trace context as untrusted correlation data. It never authorizes an operation. The custom API spans use route templates and response status, and worker names come from fixed operations. The [trace smoke test](../tools/trace-smoke.mjs) scans in-memory exports for synthetic credential markers. This is a regression check, not a guarantee about arbitrary third-party logging. Keep dashboard login URLs, runtime logs and configuration private. Do not forward local ports. The [workflow](../.github/workflows/verify.yml) uses pinned actions, a read-only repository token and isolated test data. It has no deployment credentials.
+
+## Sprint 13 · Local release review
+
+All 16 cases in the [security matrix](THREAT_MODEL.md) passed within the integration suite. NuGet reported no known vulnerable packages across 14 projects including transitive dependencies. Both npm audits returned zero findings. This is a point-in-time check. Repeat before distribution.
+
+The browser suite runs on localhost with a temporary profile, synthetic credentials and normal TLS validation. Axe runs only inside the test browser. Keep the browser profile, agent keys, dashboard links and local service logs private. The README screenshot shows the anonymous catalog. Review package contents independently of the automated layout check.

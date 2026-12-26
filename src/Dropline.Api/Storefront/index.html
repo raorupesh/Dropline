@@ -9,7 +9,14 @@
 <script defer src="/mandates.js"></script>
 </head>
 <body>
-<header><strong><i aria-hidden="true">///</i> dropline</strong><button id="account" aria-haspopup="dialog">Sign in</button></header>
+<a class="skip" href="#releases">Skip to releases</a>
+<header>
+<strong><i aria-hidden="true"></i>dropline</strong>
+<nav aria-label="Store">
+<button id="guide" aria-haspopup="dialog">How it works</button>
+<button id="account" aria-haspopup="dialog">Sign in</button>
+</nav>
+</header>
 <main>
 <details id="agents" hidden>
 <summary>My agents</summary>
@@ -46,12 +53,16 @@
 <p id="permission-status" role="status"></p>
 <div id="balances"></div>
 </details>
-<p class="label">Footwear / Release calendar</p>
-<h1>Latest drops<span>.</span></h1>
-<p class="intro">One pair per shopper. Join up to five minutes before release.</p>
+<section class="hero" id="releases" aria-labelledby="heading" tabindex="-1">
+<div>
+<p class="label">Footwear releases</p>
+<h1 id="heading">Latest drops<span>.</span></h1>
+</div>
+<p class="intro">One pair per shopper, per release.<br>Join the queue up to five minutes early.</p>
+</section>
 <p id="notice" role="status">Loading releases…</p>
 <section id="drops" aria-label="Releases"></section>
-<footer>Local demo · Synthetic accounts only · No real payments or shipping</footer>
+<footer><em>Local demo</em> Use test accounts only. No real payments or shipping.</footer>
 </main>
 <template id="card">
 <article>
@@ -59,14 +70,16 @@
 <div class="info">
 <div class="row"><h2></h2><strong></strong></div>
 <p class="desc"></p>
+<div class="timing">
 <p class="clock" role="timer"></p>
-<p class="position"></p>
+<p class="position" role="status"></p>
+</div>
 <p class="status" role="status" tabindex="-1"></p>
 <div class="actions"></div>
 </div>
 </article>
 </template>
-<dialog aria-labelledby="title" aria-describedby="hint">
+<dialog id="access" aria-labelledby="title" aria-describedby="hint">
 <form method="dialog">
 <button id="close" type="button" aria-label="Close">×</button>
 <h2 id="title">Shopper access</h2>
@@ -76,6 +89,18 @@
 <p id="problem" role="alert"></p>
 <button value="login">Sign in</button>
 <button class="secondary" value="register">Create demo account</button>
+</form>
+</dialog>
+<dialog id="instructions" aria-labelledby="guide-title">
+<form method="dialog">
+<button class="dismiss" aria-label="Close instructions" autofocus>×</button>
+<h2 id="guide-title">How it works</h2>
+<ol>
+<li><strong>Join the queue.</strong> Sign in with a test account. Keep the tab open to see your position.</li>
+<li><strong>Reserve a pair.</strong> When it’s your turn, reserve before the timer runs out. Check the price and hold deadline.</li>
+<li><strong>Simulate checkout.</strong> Confirm your order or cancel the hold to release the pair. No money changes hands.</li>
+</ol>
+<button>Got it</button>
 </form>
 </dialog>
 </body>
