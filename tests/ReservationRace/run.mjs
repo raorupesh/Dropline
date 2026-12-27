@@ -8,6 +8,12 @@ await withDatabase(async ({ port, password }) => {
   const pool = new pg.Pool({
     host: '127.0.0.1', port, user: 'postgres', database: 'postgres', password, max: 32
   });
+  // pg-pool can resolve end() before the individual client sockets close.
+  // Keep the embedded server alive until each client has emitted its end event.
+  const closed = [];
+  pool.on('connect', client => {
+    closed.push(new Promise(resolve => client.once('end', resolve)));
+  });
   const query = (sql, ...params) => pool.query(sql, params);
   const reserve = async (drop, buyer) =>
     (await query('SELECT reserve_one($1,$2) AS id', drop, buyer)).rows[0].id;
@@ -31,5 +37,6 @@ await withDatabase(async ({ port, password }) => {
     }
   } finally {
     await pool.end();
+    await Promise.all(closed);
   }
 });
