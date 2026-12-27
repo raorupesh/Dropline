@@ -1,4 +1,6 @@
-# <img src="docs/branding/project-icon.png" width="44" alt=""> Dropline
+![Dropline project preview](docs/branding/github-social-preview.png)
+
+# Dropline
 
 A flash-sale storefront built with .NET 10, PostgreSQL and Redis. Join a release, reserve a pair and follow a simulated order through fulfillment. Delegate a purchase to an agent with a spending limit, require owner approval or revoke access. The server enforces these rules even when a local model suggests a product.
 
