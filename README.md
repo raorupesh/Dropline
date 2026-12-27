@@ -60,6 +60,8 @@ Use `/health/live` and `/health/ready` on the running host. To test missing conf
 
 Run `node tools/dev.mjs --aspire` to launch the API and worker under Aspire with disposable PostgreSQL and Redis. Run `node tools/trace-smoke.mjs` separately to verify OpenTelemetry export and correlation. See the [operations guide](docs/OPERATIONS.md) for local setup, workflow checks and release packaging.
 
-## Copyright and permissions
+## Project guide
 
-**All rights reserved.** You may view and review Dropline on GitHub. You need prior written permission to use, copy, modify or distribute the code, except as permitted by applicable law or GitHub’s Terms of Service. See the [copyright notice](LICENSE).
+[Business requirements](ENGINEERING.md#business-requirements) · [Architecture](ENGINEERING.md#architecture) · [SDLC](ENGINEERING.md#software-development-lifecycle) · [Future enhancements](ENGINEERING.md#future-enhancements)
+
+The [MIT license](LICENSE) covers original contributions by Rupeshwar Rao. Other contributors retain their rights. Third-party code, course materials, datasets, media and dependencies remain subject to their respective terms.
